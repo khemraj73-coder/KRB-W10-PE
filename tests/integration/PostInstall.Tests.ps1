@@ -92,6 +92,25 @@ Describe 'krb apply and rollback (current account and system)' {
     }
 }
 
+Describe 'scripts\Apply-Profile.ps1 and Restore-Profile.ps1' {
+    It 'apply dark glass and restore exactly the previous values' {
+        $names = 'AppsUseLightTheme', 'SystemUsesLightTheme', 'EnableTransparency', 'ColorPrevalence'
+        $path = 'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+        $read = {
+            foreach ($name in $names) {
+                $state = Get-KrbRegistryState -Root ([Microsoft.Win32.Registry]::CurrentUser) -SubKey $path -Name $name
+                '{0}={1} {2}' -f $name, $state.Kind, $state.Data
+            }
+        }
+        $before = @(& $read)
+        & (Join-Path $script:Repo 'scripts\Apply-Profile.ps1')
+        (Get-ItemProperty -LiteralPath "HKCU:\$path").AppsUseLightTheme | Should -Be 0
+        (Get-ItemProperty -LiteralPath "HKCU:\$path").EnableTransparency | Should -Be 1
+        & (Join-Path $script:Repo 'scripts\Restore-Profile.ps1')
+        (@(& $read) -join ';') | Should -Be ($before -join ';')
+    }
+}
+
 Describe 'Setup-time installation path' {
     It 'runs the specialize script without problems' {
         & $script:PowerShell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $script:Install 'runtime\Invoke-KrbSpecialize.ps1') -TweakProfile lite
