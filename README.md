@@ -29,7 +29,7 @@ The ISO, its SHA-256 and a build manifest appear in `out\`. Test it in a virtual
 
 ## Current design direction
 
-See [docs/VISUAL-DESIGN-SYSTEM.md](docs/VISUAL-DESIGN-SYSTEM.md) and [docs/INSTALLER-EXPERIENCE.md](docs/INSTALLER-EXPERIENCE.md).
+The primary identity now uses the supplied **Liquid Glass Monogram** reference: a translucent silver/ice-blue ribbon mark on a deep-black canvas with the `KRB-W10-PE` wordmark. SVG masters are in `assets/branding/`; see [Visual Identity](docs/VISUAL-IDENTITY.md), [Visual Design System](docs/VISUAL-DESIGN-SYSTEM.md), and [Installer Experience](docs/INSTALLER-EXPERIENCE.md).
 
 ## Master implementation prompt
 
