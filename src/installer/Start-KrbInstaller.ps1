@@ -414,7 +414,8 @@ function Add-KrbEditionPage {
     $items = @($script:State.Images | ForEach-Object { '{0}.  {1}   ({2})' -f $_.Index, $_.Name, $_.Version })
     $selected = 0
     for ($i = 0; $i -lt $script:State.Images.Count; $i++) { if ($script:State.Images[$i].Index -eq $script:State.ImageIndex) { $selected = $i } }
-    $list = New-KrbList -Name (T 'editionTitle') -Items $items -Selected $selected -Height 58
+    # One image is the usual case: keep the list short so the whole page fits on 800x600.
+    $list = New-KrbList -Name (T 'editionTitle') -Items $items -Selected $selected -Height $(if ($items.Count -gt 1) { 58 } else { 32 })
     $list.Add_SelectedIndexChanged({ if ($this.SelectedIndex -ge 0) { $script:State.ImageIndex = $script:State.Images[$this.SelectedIndex].Index } })
     Add-KrbContent $list
 
@@ -774,7 +775,9 @@ function Set-KrbSidebar {
         $logo = New-Object System.Windows.Forms.PictureBox
         $logo.Image = [System.Drawing.Image]::FromFile($logoPath)
         $logo.SizeMode = 'Zoom'
-        $logo.Size = New-Object System.Drawing.Size((px 120), (px 120))
+        # Large text on a small screen: a smaller logo keeps all the steps visible.
+        $logoSize = px $(if ($script:Form.ClientSize.Height -lt (px 520)) { 64 } else { 120 })
+        $logo.Size = New-Object System.Drawing.Size($logoSize, $logoSize)
         $logo.Margin = New-Object System.Windows.Forms.Padding((px 4), 0, 0, (px 8))
         $logo.AccessibleName = 'KRB-W10-PE logo'
         $script:Sidebar.Controls.Add($logo)
@@ -843,6 +846,7 @@ function Get-KrbCutOffControl {
         }
     }
     foreach ($c in $script:Content.Controls) { if ($c.Right -gt $script:Content.ClientSize.Width) { "$($c.GetType().Name) $($c.Text)" } }
+    foreach ($c in $script:Sidebar.Controls) { if ($c.Bottom -gt $script:Sidebar.ClientSize.Height) { "$($c.GetType().Name) $($c.Text)" } }
 }
 
 function Show-KrbPage {
