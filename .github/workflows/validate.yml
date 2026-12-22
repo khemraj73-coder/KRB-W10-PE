@@ -37,3 +37,15 @@ jobs:
         run: |
           $required = @('MASTER-PROMPT.md','docs/VISUAL-DESIGN-SYSTEM.md','docs/INSTALLER-EXPERIENCE.md','docs/BUILD-GUIDE.md','docs/ROADMAP.md')
           foreach ($file in $required) { if (-not (Test-Path $file)) { throw "Missing required file: $file" } }
+
+      - name: Validate Glass Fluent icon pack
+        shell: pwsh
+        run: |
+          $manifest = Get-Content -Raw assets/icons/glass-fluent/icons.json | ConvertFrom-Json
+          if ($manifest.pack -ne 'KRB-W10-PE Glass Fluent Hybrid') { throw 'Unexpected icon pack identity.' }
+          if ($manifest.icons.Count -lt 10) { throw 'Icon pack is missing expected source artwork.' }
+          foreach ($icon in $manifest.icons) {
+            if (-not (Test-Path $icon.source)) { throw "Missing icon source: $($icon.source)" }
+            [xml]$svg = Get-Content -Raw $icon.source
+            if ($svg.DocumentElement.LocalName -ne 'svg') { throw "Invalid SVG root: $($icon.source)" }
+          }
