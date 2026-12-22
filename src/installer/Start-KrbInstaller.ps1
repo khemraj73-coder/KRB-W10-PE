@@ -1090,6 +1090,11 @@ function New-KrbWindow {
 
 $script:Form = New-KrbWindow
 $script:ContentWidth = 600
+# Windows PE has no display scaling: start with larger text on tall screens ("Text size" changes it).
+$startHeight = $script:Form.ClientSize.Height
+if ($Preview) { $startHeight = [int] ($PreviewSize -split 'x')[1] }
+if ($startHeight -ge 1000) { $script:State.Scale = 1.2 }
+$startScale = $script:State.Scale
 
 try { Initialize-KrbData }
 catch {
@@ -1123,7 +1128,7 @@ try {
             $n++
             $script:State.Lang = $(if ($shot.ContainsKey('Lang')) { $shot.Lang } else { $Language })
             $script:State.Contrast = $shot.ContainsKey('Contrast')
-            $script:State.Scale = $(if ($shot.ContainsKey('Scale')) { $shot.Scale } else { 1.0 })
+            $script:State.Scale = $(if ($shot.ContainsKey('Scale')) { $shot.Scale } else { $startScale })
             $script:State.Typed = $(if ($shot.ContainsKey('Typed')) { $shot.Typed } else { '' })
             $script:State.Acknowledged = $shot.ContainsKey('Ack')
             Update-KrbChecks
