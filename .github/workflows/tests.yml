@@ -25,7 +25,7 @@ jobs:
       matrix:
         engine: [powershell, pwsh]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install test modules
         shell: pwsh
         run: |
@@ -53,7 +53,7 @@ jobs:
     env:
       KRB_SCREENSHOTS: ${{ github.workspace }}\results\screenshots
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Run tests
         shell: pwsh
         run: |
@@ -62,7 +62,7 @@ jobs:
           exit $LASTEXITCODE
       - name: Upload screenshots and logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: integration-results
           path: results
