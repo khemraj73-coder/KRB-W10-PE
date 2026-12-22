@@ -112,28 +112,27 @@ def mark(cx, cy, size):
 
 
 def make_logo():
+    """Render raster logo exports from the committed SVG master files.
+
+    The SVG masters are intentionally not regenerated here: they are the source of truth
+    for the current Liquid Glass Monogram identity.
+    """
     out = ASSETS / "branding"
     out.mkdir(parents=True, exist_ok=True)
-    body = f"<defs>{GOLD_GRADIENT}</defs>" + mark(256, 256, 496)
-    logo = svg_doc(512, 512, body)
-    (out / "krb-logo.svg").write_text(logo, encoding="utf-8")
+    logo = (out / "krb-logo.svg").read_text(encoding="utf-8")
     render(logo, 256, 256).save(out / "krb-logo-256.png", optimize=True)
     render(logo, 512, 512).save(out / "krb-logo-512.png", optimize=True)
 
-    bold = Font(ASSETS / "fonts" / "Poppins-SemiBold.ttf")
-    regular = Font(ASSETS / "fonts" / "Poppins-Regular.ttf")
-    title, title_w = bold.path("KRB-W10-PE", 236, 112, 84, IVORY)
-    sub, sub_w = regular.path("Personal Edition  \u00b7  \u0935\u094d\u092f\u0915\u094d\u0924\u093f\u0917\u0924 \u0938\u0902\u0938\u094d\u0915\u0930\u0923",
-                              240, 164, 30, CALM)
-    width = int(236 + max(title_w, sub_w) + 40)
-    body = f"<defs>{GOLD_GRADIENT}</defs>" + mark(104, 104, 188) + title + sub
-    wordmark = svg_doc(width, 208, body)
-    (out / "krb-wordmark.svg").write_text(wordmark, encoding="utf-8")
-    plate = f'<rect width="{width}" height="208" fill="{GRAPHITE}"/>'
-    render(svg_doc(width, 208, plate + body), width, 208).convert("RGB").save(out / "krb-wordmark.png", optimize=True)
+    wordmark = (out / "krb-wordmark.svg").read_text(encoding="utf-8")
+    match = re.search(r'<svg[^>]*width="(\\d+)"[^>]*height="(\\d+)"', wordmark)
+    if not match:
+        raise ValueError("krb-wordmark.svg must declare numeric width and height")
+    width, height = map(int, match.groups())
+    render(wordmark, width, height).convert("RGB").save(out / "krb-wordmark.png", optimize=True)
 
-    mono = svg_doc(512, 512, swastik(256, 256, 150, 40, IVORY))
-    (out / "krb-mark-mono.svg").write_text(mono, encoding="utf-8")
+    # Keep the monochrome vector master in sync by treating it as a checked-in source asset.
+    mono = (out / "krb-mark-mono.svg").read_text(encoding="utf-8")
+    render(mono, 512, 512)
 
 
 # ------------------------------------------------------------------------------------- wallpapers
