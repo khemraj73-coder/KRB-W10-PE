@@ -1,29 +1,37 @@
 <#
 .SYNOPSIS
     Installs a KRB-W10-PE ISO in a Hyper-V VM (UEFI with Secure Boot, or BIOS) by operating the real
-    screens, then checks the installed system.
+    screens, then checks the installed system, its rollback and Windows recovery.
 .DESCRIPTION
     The VM has no network adapter and is deleted afterwards. The KRB installer and Windows Setup are
     operated with keystrokes, reading each screen with Tesseract OCR; when a key does not work, that
     is recorded as a failure and the mouse is used so the rest is still tested. To get past Microsoft's
-    account screens,
-    a test-only local account with automatic sign-in is added to the answer file that Setup keeps on
-    the new disk (Windows\Panther\unattend.xml); the KRB answer file itself is not changed.
+    account screens, a test-only local account with automatic sign-in is added to the answer file that
+    Setup keeps on the new disk (Windows\Panther\unattend.xml); the KRB answer file is not changed.
+    Memory use is measured five minutes after a restart.
+    With -Stock, unchanged Windows 10 Pro from -MediaDirectory is installed unattended and measured
+    the same way: the baseline for the 4 GB comparison.
     Results: screenshots, logs and checks.json in -ResultDirectory. Needs an elevated Hyper-V host.
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)] [string] $IsoPath,
+    [string] $IsoPath,
     [Parameter(Mandatory)] [string] $ResultDirectory,
     [Parameter(Mandatory)] [string] $VmDirectory,
     [string] $Tesseract = "$env:ProgramFiles\Tesseract-OCR\tesseract.exe",
     [ValidateSet('uefi', 'bios')] [string] $Firmware = 'uefi',
-    [int] $MemoryGB = 4
+    [int] $MemoryGB = 4,
+    [switch] $Stock,
+    [string] $MediaDirectory
 )
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 Set-StrictMode -Version 2.0
+
+if ($Stock -and -not $MediaDirectory) { throw '-Stock needs -MediaDirectory.' }
+if (-not $Stock -and -not $IsoPath) { throw '-IsoPath is required.' }
+if ($Stock -and $Firmware -ne 'uefi') { throw 'The baseline runs with UEFI firmware.' }
 
 Import-Module (Join-Path $PSScriptRoot 'KrbVmConsole.psm1') -Force -DisableNameChecking
 
@@ -65,22 +73,27 @@ function New-TestVm {
     Write-KrbVmLog "VM: $Firmware, $MemoryGB GB memory, $([Environment]::ProcessorCount) processors, no network adapter."
 }
 
-# Boots the DVD, answering "Press any key to boot from CD or DVD", until the KRB welcome page shows.
-function Start-Installer {
+# Boots the DVD, answering "Press any key to boot from CD or DVD", until one of the screens shows.
+function Start-FromDvd {
+    param([Parameter(Mandatory)] [System.Collections.Specialized.OrderedDictionary] $Expect)
     foreach ($attempt in 1..3) {
         Start-VM -Name $vmName
         foreach ($i in 1..15) { Send-KrbVmKey Space }
-        $seen = Wait-KrbVmScreen -Stage 'boot' -TimeoutMinutes 10 -Pattern ([ordered]@{
-                welcome = 'Repair this PC'
-                setup   = 'Language to install|Install now'
-                failed  = 'No operating system|boot failed|Boot Summary|Start PXE|Reboot and Select|operating system wasn'
-            })
-        if ($seen -eq 'welcome') { return }
-        if ($seen -eq 'setup') { throw 'The KRB installer did not start: the standard Windows Setup screen is shown.' }
-        Write-KrbVmLog "Boot attempt $attempt did not reach the installer ($seen)."
+        $patterns = [ordered]@{}
+        foreach ($name in $Expect.Keys) { $patterns[$name] = $Expect[$name] }
+        $patterns.failed = 'No operating system|boot failed|Boot Summary|Start PXE|Reboot and Select|operating system wasn'
+        try { $seen = Wait-KrbVmScreen -Stage 'boot' -TimeoutMinutes 6 -Pattern $patterns }
+        catch { $seen = 'timeout' }
+        if ($Expect.Contains($seen)) { return $seen }
+        Write-KrbVmLog "Boot attempt $attempt did not reach the DVD's screen ($seen)."
         Stop-VM -Name $vmName -TurnOff -Force -ErrorAction SilentlyContinue
     }
-    throw 'The VM did not boot the installer from the ISO.'
+    throw 'The VM did not boot from the DVD.'
+}
+
+function Start-Installer {
+    $seen = Start-FromDvd -Expect ([ordered]@{ welcome = 'Repair this PC'; setup = 'Language to install|Install now' })
+    if ($seen -eq 'setup') { throw 'The KRB installer did not start: the standard Windows Setup screen is shown.' }
 }
 
 # Presses the keys for one installer step and waits for the next page. When that fails, it is
@@ -219,33 +232,45 @@ function Get-PartitionRoot {
     return "$($Partition.DriveLetter):\"
 }
 
+# Adds a test-only administrator with automatic sign-in and hides the account screens.
+function Add-TestAccountSettings {
+    param([System.Xml.XmlDocument] $Document, [System.Xml.XmlElement] $Pass, [System.Xml.XmlNamespaceManager] $Namespaces)
+    $namespaces = 'xmlns="urn:schemas-microsoft-com:unattend" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State"'
+    $shell = $Pass.SelectSingleNode("u:component[@name='Microsoft-Windows-Shell-Setup']", $Namespaces)
+    $fragment = $Document.CreateDocumentFragment()
+    $fragment.InnerXml = @"
+<OOBE $namespaces><HideEULAPage>true</HideEULAPage><HideOEMRegistrationScreen>true</HideOEMRegistrationScreen><HideOnlineAccountScreens>true</HideOnlineAccountScreens><HideWirelessSetupInOOBE>true</HideWirelessSetupInOOBE><ProtectYourPC>3</ProtectYourPC></OOBE>
+<UserAccounts $namespaces><LocalAccounts><LocalAccount wcm:action="add"><Name>$user</Name><Group>Administrators</Group><Password><Value>$password</Value><PlainText>true</PlainText></Password></LocalAccount></LocalAccounts></UserAccounts>
+<AutoLogon $namespaces><Enabled>true</Enabled><LogonCount>5</LogonCount><Username>$user</Username><Password><Value>$password</Value><PlainText>true</PlainText></Password></AutoLogon>
+"@
+    [void] $shell.AppendChild($fragment)
+    if (-not $Pass.SelectSingleNode("u:component[@name='Microsoft-Windows-International-Core']", $Namespaces)) {
+        $locale = $Document.CreateDocumentFragment()
+        $locale.InnerXml = @"
+<component name="Microsoft-Windows-International-Core" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" $namespaces><InputLocale>0409:00000409</InputLocale><SystemLocale>en-US</SystemLocale><UILanguage>en-US</UILanguage><UserLocale>en-US</UserLocale></component>
+"@
+        [void] $Pass.AppendChild($locale)
+    }
+}
+
+function Get-UnattendNamespaces {
+    param([System.Xml.XmlDocument] $Document)
+    $ns = New-Object System.Xml.XmlNamespaceManager($Document.NameTable)
+    $ns.AddNamespace('u', 'urn:schemas-microsoft-com:unattend')
+    return , $ns
+}
+
 function Edit-AnswerFile {
     param([string] $Path)
     [xml] $document = Get-Content -LiteralPath $Path -Raw
-    $ns = New-Object System.Xml.XmlNamespaceManager($document.NameTable)
-    $ns.AddNamespace('u', 'urn:schemas-microsoft-com:unattend')
+    $ns = Get-UnattendNamespaces $document
     $pass = $document.SelectSingleNode("/u:unattend/u:settings[@pass='oobeSystem']", $ns)
     $shell = $null
     if ($pass) { $shell = $pass.SelectSingleNode("u:component[@name='Microsoft-Windows-Shell-Setup']", $ns) }
     $hasKrb = ($document.OuterXml -match 'Invoke-KrbSpecialize') -and ($document.OuterXml -match 'Invoke-KrbFirstLogon')
     Add-Check 'Setup kept the KRB answer file (specialize and first sign-in steps)' ($hasKrb -and [bool] $shell)
     if (-not $shell) { throw 'The answer file on the new disk has no first sign-in settings.' }
-
-    $namespaces = 'xmlns="urn:schemas-microsoft-com:unattend" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State"'
-    $fragment = $document.CreateDocumentFragment()
-    $fragment.InnerXml = @"
-<OOBE $namespaces><HideEULAPage>true</HideEULAPage><HideOEMRegistrationScreen>true</HideOEMRegistrationScreen><HideOnlineAccountScreens>true</HideOnlineAccountScreens><HideWirelessSetupInOOBE>true</HideWirelessSetupInOOBE><ProtectYourPC>3</ProtectYourPC></OOBE>
-<UserAccounts $namespaces><LocalAccounts><LocalAccount wcm:action="add"><Name>$user</Name><Group>Administrators</Group><Password><Value>$password</Value><PlainText>true</PlainText></Password></LocalAccount></LocalAccounts></UserAccounts>
-<AutoLogon $namespaces><Enabled>true</Enabled><LogonCount>3</LogonCount><Username>$user</Username><Password><Value>$password</Value><PlainText>true</PlainText></Password></AutoLogon>
-"@
-    [void] $shell.AppendChild($fragment)
-    if (-not $pass.SelectSingleNode("u:component[@name='Microsoft-Windows-International-Core']", $ns)) {
-        $locale = $document.CreateDocumentFragment()
-        $locale.InnerXml = @"
-<component name="Microsoft-Windows-International-Core" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" $namespaces><InputLocale>0409:00000409</InputLocale><SystemLocale>en-US</SystemLocale><UILanguage>en-US</UILanguage><UserLocale>en-US</UserLocale></component>
-"@
-        [void] $pass.AppendChild($locale)
-    }
+    Add-TestAccountSettings -Document $document -Pass $pass -Namespaces $ns
     $document.Save($Path)
     Write-KrbVmLog 'Added the test account to the answer file on the new disk.'
 }
@@ -316,14 +341,14 @@ $collect = {
         Wallpaper     = [string] (Get-ItemProperty 'HKCU:\Control Panel\Desktop').WallPaper
         RestorePoints = @(Get-ComputerRestorePoint -ErrorAction SilentlyContinue | ForEach-Object { $_.Description })
         SecureBoot    = [bool] $(try { Confirm-SecureBootUEFI } catch { $false })
-        Firmware      = [int] (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control').PEFirmwareType
+        BootLoader    = [string] (& bcdedit.exe /enum '{current}' | Select-String -Pattern 'winload\.\w+' | ForEach-Object { $_.Matches[0].Value } | Select-Object -First 1)
         Tweaks        = $tweaks
     }
 }
 
 function Invoke-InVm {
-    param([scriptblock] $ScriptBlock)
-    return Invoke-Command -VMName $vmName -Credential $credential -ErrorAction Stop -ScriptBlock $ScriptBlock
+    param([scriptblock] $ScriptBlock, [object[]] $ArgumentList = @())
+    return Invoke-Command -VMName $vmName -Credential $credential -ErrorAction Stop -ScriptBlock $ScriptBlock -ArgumentList $ArgumentList
 }
 
 # First boot: specialize, out-of-box experience, automatic sign-in and the KRB first sign-in steps.
@@ -368,13 +393,13 @@ function Test-InstalledSystem {
     foreach ($name in $facts.Logs.Keys) { Set-Content -LiteralPath (Join-Path $logDirectory $name) -Value $facts.Logs[$name] -Encoding UTF8 }
     Set-Content -LiteralPath (Join-Path $logDirectory 'krb-status.txt') -Value $facts.Status -Encoding UTF8
     Set-Content -LiteralPath (Join-Path $logDirectory 'krb-health.txt') -Value $facts.Health -Encoding UTF8
-    $facts | Select-Object Version, InstallInfo, HealthExit, Antivirus, Services, Firewall, Appx, Wallpaper, RestorePoints, SecureBoot, Firmware, Tweaks |
+    $facts | Select-Object Version, InstallInfo, HealthExit, Antivirus, Services, Firewall, Appx, Wallpaper, RestorePoints, SecureBoot, BootLoader, Tweaks |
         ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $ResultDirectory 'facts.json') -Encoding UTF8
 
     $log = { param($name) if ($facts.Logs.ContainsKey($name)) { $facts.Logs[$name] } else { '' } }
     Add-Check 'Windows 10 Pro 22H2 (19045) is installed' ($facts.Version -match '^19045\.\d+ Professional 22H2$') $facts.Version
-    if ($Firmware -eq 'uefi') { Add-Check 'Installed in UEFI mode with Secure Boot on' ($facts.Firmware -eq 2 -and $facts.SecureBoot) }
-    else { Add-Check 'Installed in BIOS mode' ($facts.Firmware -eq 1) }
+    if ($Firmware -eq 'uefi') { Add-Check 'Installed in UEFI mode with Secure Boot on' ($facts.BootLoader -eq 'winload.efi' -and $facts.SecureBoot) $facts.BootLoader }
+    else { Add-Check 'Installed in BIOS mode' ($facts.BootLoader -eq 'winload.exe') $facts.BootLoader }
     Add-Check 'KRB recorded the installation with the lite profile (4 GB VM)' ($facts.InstallInfo -match '"profile":\s*"lite"')
     Add-Check 'Setup-time settings applied without problems' ((& $log 'specialize.log') -match 'Specialize finished with 0 problem')
     Add-Check 'First sign-in system settings checked' ((& $log 'first-logon.log') -match 'System settings checked')
@@ -408,27 +433,226 @@ function Test-ControlCenter {
     Add-Check 'KRB Control Center opens from the Start menu' ($text -match 'Memory in use|Running for|system health')
 }
 
-# The 4 GB target: restart, leave the PC alone for five minutes, then measure as the guide says.
-function Measure-Idle {
-    Stop-VM -Name $vmName -Force   # a clean shutdown through the integration services
-    Start-VM -Name $vmName
+# Waits until the test account is signed in (Explorer runs).
+function Wait-SignedIn {
     $deadline = (Get-Date).AddMinutes(10)
     do {
         Start-Sleep -Seconds 20
-        try { if (Invoke-InVm { [bool] (Get-Process -Name explorer -ErrorAction SilentlyContinue) }) { break } }
+        try { if (Invoke-InVm { [bool] (Get-Process -Name explorer -ErrorAction SilentlyContinue) }) { return } }
         catch { Write-KrbVmLog "PowerShell Direct not ready: $($_.Exception.Message)" }
     } while ((Get-Date) -lt $deadline)
+    Write-KrbVmLog 'Nobody is signed in after 10 minutes.'
+}
+
+# The 4 GB target: restart, leave the PC alone for five minutes, then measure. KRB and the baseline
+# use the same copy of the measuring script, copied before the restart.
+function Measure-Idle {
+    $session = New-PSSession -VMName $vmName -Credential $credential -ErrorAction Stop
+    try {
+        Invoke-Command -Session $session -ScriptBlock { New-Item -ItemType Directory -Force -Path 'C:\krb-measure' | Out-Null }
+        Copy-Item -ToSession $session -Destination 'C:\krb-measure' -Path (Join-Path $repo 'src\runtime\Measure-KrbPerformance.ps1'), (Join-Path $repo 'src\common\KrbCommon.psm1')
+    } finally { Remove-PSSession $session }
+    Stop-VM -Name $vmName -Force   # a clean shutdown through the integration services
+    Start-VM -Name $vmName
+    Wait-SignedIn
     Start-Sleep -Seconds 300
     $json = Invoke-InVm {
         Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
-        $folder = Join-Path $env:TEMP 'krb-measure'
-        & (Join-Path $env:ProgramFiles 'KRB\runtime\Measure-KrbPerformance.ps1') -Label vm-idle -OutputDirectory $folder *> $null
-        Get-Content -LiteralPath (Get-ChildItem -LiteralPath $folder -Filter *.json | Select-Object -Last 1).FullName -Raw
+        & 'C:\krb-measure\Measure-KrbPerformance.ps1' -Label vm-idle -OutputDirectory 'C:\krb-measure' *> $null
+        Get-Content -LiteralPath (Get-ChildItem -LiteralPath 'C:\krb-measure' -Filter *.json | Select-Object -Last 1).FullName -Raw
     }
     Set-Content -LiteralPath (Join-Path $ResultDirectory 'measurement.json') -Value $json -Encoding UTF8
     Write-KrbVmLog "Idle after restart: $($json -replace '\s+', ' ')"
     $null = Read-KrbVmScreen -SaveAs 'after-restart'
-    Add-Check 'The PC restarts to the desktop and can be measured' ([bool] ($json -match 'usedRamMB'))
+    Add-Check 'Memory is measured five minutes after a restart' ([bool] ($json -match 'usedRamMB'))
+}
+
+# Compares every original value in KRB's records with the system (runs in the VM).
+$compareRollback = {
+    param($journals)
+    Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+    Import-Module "$env:ProgramFiles\KRB\runtime\KrbCommon.psm1", "$env:ProgramFiles\KRB\runtime\KrbTweaks.psm1" -DisableNameChecking
+    $view = [Microsoft.Win32.RegistryView]::Registry64
+    $roots = @{
+        HKLM = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, $view)
+        HKCU = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::CurrentUser, $view)
+    }
+    & reg.exe load HKU\KRB_CHECK "$env:SystemDrive\Users\Default\NTUSER.DAT" | Out-Null
+    $users = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::Users, $view)
+    $defaultUser = $users.OpenSubKey('KRB_CHECK')
+    $mismatches = New-Object System.Collections.ArrayList
+    $skipped = New-Object System.Collections.ArrayList
+    $checked = 0
+    foreach ($scope in @($journals.Keys)) {
+        $entries = ($journals[$scope] | ConvertFrom-Json).entries
+        foreach ($entry in @($entries.PSObject.Properties)) {
+            foreach ($record in @($entry.Value.ops)) {
+                $ok = $null; $now = ''
+                switch ($record.type) {
+                    'registry' {
+                        $root = $roots[[string] $record.hive]
+                        if ($scope -eq 'DefaultUser' -and $record.hive -eq 'HKCU') { $root = $defaultUser }
+                        $state = Get-KrbRegistryState -Root $root -SubKey $record.key -Name $record.name
+                        if ($record.existed) {
+                            $data = $state.Data
+                            if ($state.Kind -eq 'Binary' -or $state.Kind -eq 'None') { $data = @($data | ForEach-Object { ([byte] $_).ToString('X2') }) -join '' }
+                            $ok = $state.Exists -and $state.Kind -eq $record.kind -and
+                                (ConvertTo-Json -InputObject $data -Compress) -eq (ConvertTo-Json -InputObject $record.value -Compress)
+                        } else { $ok = -not $state.Exists }
+                        $now = "exists=$($state.Exists) data=$($state.Data)"
+                    }
+                    'service' {
+                        $now = [string] (Get-Service -Name $record.name).StartType
+                        $ok = $now -eq $record.startType
+                    }
+                    'task' {
+                        $now = [string] (Get-ScheduledTask -TaskPath $record.path -TaskName $record.name).State
+                        $ok = ($now -ne 'Disabled') -eq [bool] $record.enabled
+                    }
+                    'feature' {
+                        $now = [string] (Get-WindowsOptionalFeature -Online -FeatureName $record.name).State
+                        # Turning a feature back on can stay pending until the restart.
+                        $ok = $now -eq $record.state -or ($record.state -eq 'Enabled' -and $now -eq 'EnablePending')
+                    }
+                }
+                if ($null -eq $ok) { [void] $skipped.Add("$($entry.Name) $($record.type)"); continue }
+                $checked++
+                if (-not $ok) { [void] $mismatches.Add("$scope $($entry.Name) $($record.type) $($record.key)$($record.path) $($record.name): $now") }
+            }
+        }
+    }
+    $defaultUser.Close(); $users.Close(); [gc]::Collect(); [gc]::WaitForPendingFinalizers()
+    & reg.exe unload HKU\KRB_CHECK | Out-Null
+    $left = @(foreach ($file in "$env:ProgramData\KRB\state\machine.json", "$env:LOCALAPPDATA\KRB\state\user.json", "$env:ProgramData\KRB\state\default-user.json") {
+            $journal = Read-KrbJournal $file
+            if ($journal.Count) { "$(Split-Path -Leaf $file): $(@($journal.Keys) -join ', ')" }
+        })
+    [pscustomobject]@{ Checked = $checked; Mismatches = @($mismatches); Skipped = @($skipped); Left = $left }
+}
+
+# 'krb rollback' the way a person runs it: the Run box, then the administrator question. Then every
+# original value KRB recorded is compared with the system.
+function Test-Rollback {
+    $journals = Invoke-InVm {
+        $files = @{
+            Machine     = "$env:ProgramData\KRB\state\machine.json"
+            User        = "$env:LOCALAPPDATA\KRB\state\user.json"
+            DefaultUser = "$env:ProgramData\KRB\state\default-user.json"
+        }
+        $found = @{}
+        foreach ($name in $files.Keys) {
+            if (Test-Path -LiteralPath $files[$name]) { $found[$name] = [string] (Get-Content -LiteralPath $files[$name] -Raw) }
+        }
+        return $found
+    }
+    Send-KrbVmChord -Modifier Windows -Letter R
+    Start-Sleep -Seconds 5
+    Send-KrbVmText 'cmd /k krb rollback'
+    Send-KrbVmKey Enter
+    $null = Wait-KrbVmScreen -Stage 'rollback' -TimeoutMinutes 3 -Pattern @{ uac = 'allow this app' }
+    Send-KrbVmShortcut Y   # "Yes"
+    $null = Wait-KrbVmScreen -Stage 'rollback' -TimeoutMinutes 10 -Pattern @{ finished = 'Press Enter to close' }
+    Send-KrbVmKey Enter
+    Start-Sleep -Seconds 10
+    $null = Read-KrbVmScreen -SaveAs 'after-rollback'
+
+    $result = Invoke-InVm -ScriptBlock $compareRollback -ArgumentList $journals
+    Set-Content -LiteralPath (Join-Path $ResultDirectory 'rollback.json') -Encoding UTF8 -Value (
+        $result | Select-Object Checked, Mismatches, Skipped, Left | ConvertTo-Json -Depth 4)
+    Add-Check "'krb rollback' restores every original value" (@($result.Mismatches).Count -eq 0 -and $result.Checked -gt 30) (
+        "$($result.Checked) checked; $(@($result.Mismatches | Select-Object -First 8) -join ' | ')")
+    Add-Check "'krb rollback' empties its records" (@($result.Left).Count -eq 0) (@($result.Left) -join ' | ')
+}
+
+# Windows recovery (WinRE) belongs on the partition the KRB layout makes for it, and must start.
+function Test-Recovery {
+    $info = Invoke-InVm { (reagentc.exe /info | Out-String) }
+    Set-Content -LiteralPath (Join-Path $ResultDirectory 'reagentc.txt') -Value $info -Encoding UTF8
+    $partition = 4
+    if ($Firmware -eq 'bios') { $partition = 3 }
+    Add-Check 'Windows recovery is enabled on the recovery partition' (
+        $info -match 'Enabled' -and $info -match "harddisk0\\partition$partition\\Recovery\\WindowsRE") (($info -replace '\s+', ' ').Trim())
+    Invoke-InVm {
+        reagentc.exe /boottore | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "reagentc /boottore exit code $LASTEXITCODE" }
+        shutdown.exe /r /t 5 | Out-Null
+    }
+    $null = Wait-KrbVmScreen -Stage 'winre' -TimeoutMinutes 10 -Pattern @{ menu = 'Choose an option|Troubleshoot|keyboard layout' }
+    Add-Check 'Windows recovery starts from the disk' $true
+}
+
+# Back to the DVD: the installer's "Repair this PC" opens Windows recovery.
+function Test-RepairButton {
+    Stop-VM -Name $vmName -TurnOff -Force
+    Get-VMDvdDrive -VMName $vmName | Set-VMDvdDrive -Path $IsoPath
+    if ($Firmware -eq 'uefi') { Set-VMFirmware -VMName $vmName -FirstBootDevice (Get-VMDvdDrive -VMName $vmName) }
+    Start-Installer
+    Send-KrbVmShortcut R
+    $null = Wait-KrbVmScreen -Stage 'repair' -TimeoutMinutes 5 -Pattern @{ menu = 'Choose an option|Troubleshoot|keyboard layout' }
+    Add-Check '"Repair this PC" on the installer opens Windows recovery' $true
+}
+
+# A test that fails or throws is recorded, and the next one still runs.
+function Invoke-Test {
+    param([string] $Name, [scriptblock] $Body)
+    try { & $Body } catch {
+        Add-Check $Name $false $_.Exception.Message
+        Write-KrbVmLog $_.ScriptStackTrace
+        try { $null = Read-KrbVmScreen -SaveAs 'failure' } catch { Write-KrbVmLog "No screenshot: $($_.Exception.Message)" }
+    }
+}
+
+# ------------------------------------------------------------------------------------------ baseline
+
+# An unattended answer file for the baseline: the installer's disk layout, none of KRB's steps.
+function New-StockAnswerFile {
+    Import-Module (Join-Path $repo 'src\installer\KrbInstall.Core.psm1') -DisableNameChecking
+    [xml] $document = New-KrbUnattend -ImageIndex 1 -DiskNumber 0 -DiskSizeBytes 64GB -Firmware UEFI
+    $ns = Get-UnattendNamespaces $document
+    $specialize = $document.SelectSingleNode("/u:unattend/u:settings[@pass='specialize']", $ns)
+    [void] $specialize.ParentNode.RemoveChild($specialize)
+    $commands = $document.SelectSingleNode('//u:FirstLogonCommands', $ns)
+    [void] $commands.ParentNode.RemoveChild($commands)
+    $accept = $document.CreateElement('AcceptEula', 'urn:schemas-microsoft-com:unattend')
+    $accept.InnerText = 'true'
+    [void] $document.SelectSingleNode('//u:UserData', $ns).AppendChild($accept)
+    $pass = $document.SelectSingleNode("/u:unattend/u:settings[@pass='oobeSystem']", $ns)
+    Add-TestAccountSettings -Document $document -Pass $pass -Namespaces $ns
+    return , $document   # XmlDocument would otherwise be enumerated into its nodes
+}
+
+function New-StockIso {
+    $oscdimg = "${env:ProgramFiles(x86)}\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe"
+    if (-not (Test-Path -LiteralPath $oscdimg)) { throw 'oscdimg.exe (Windows ADK) is missing.' }
+    (New-StockAnswerFile).Save((Join-Path $MediaDirectory 'autounattend.xml'))
+    Import-Module (Join-Path $repo 'src\common\KrbCommon.psm1') -DisableNameChecking
+    $iso = Join-Path $VmDirectory 'stock.iso'
+    Invoke-KrbNative -FilePath $oscdimg -WorkingDirectory $MediaDirectory -Quiet -ArgumentList @(
+        '-m', '-o', '-u2', '-udfver102', '-bootdata:2#p0,e,bboot\etfsboot.com#pEF,e,befi\microsoft\boot\efisys.bin', $MediaDirectory, $iso)
+    return $iso
+}
+
+# Setup runs unattended; a product key or licence page would still be answered.
+function Wait-StockDesktop {
+    $start = Get-Date
+    $deadline = $start.AddMinutes(60)
+    while ((Get-Date) -lt $deadline) {
+        $text = Read-KrbVmScreen
+        if ($text -match 'Windows (could not|cannot)|Setup (is exiting|was unable)|unexpected error|restarted unexpectedly') { throw "Windows Setup reported an error: $text" }
+        if ($text -match 'accept the licen[cs]e terms') { Send-KrbVmShortcut A; Send-KrbVmShortcut N }
+        elseif ($text -match 'have a product key') { Send-KrbVmShortcut I }
+        elseif ($text -match 'Recycle' -or ((Get-Date) - $start).TotalMinutes -gt 10) {
+            try {
+                if (Invoke-InVm { [bool] (Get-Process -Name explorer -ErrorAction SilentlyContinue) }) {
+                    $null = Read-KrbVmScreen -SaveAs 'desktop'
+                    return
+                }
+            } catch { Write-KrbVmLog "PowerShell Direct not ready: $($_.Exception.Message)" }
+        }
+        Start-Sleep -Seconds 20
+    }
+    $null = Read-KrbVmScreen -SaveAs 'desktop-timeout'
+    throw 'The unattended installation did not reach the desktop in time.'
 }
 
 # Setup and KRB logs from the VM disk, also after a failure. Never the answer file (it holds the test password).
@@ -453,20 +677,37 @@ function Save-DiskLogs {
 }
 
 try {
-    New-TestVm
-    Start-Installer
-    Invoke-InstallerPages
-    Wait-Setup
-    Add-Check 'Windows Setup finished from the KRB installer' $true
-    Stop-AfterSetup
-    Add-TestAccount
-    Get-VMDvdDrive -VMName $vmName | Set-VMDvdDrive -Path $null
-    Start-VM -Name $vmName
-    Wait-Desktop
-    Add-Check 'The desktop appears after first sign-in' $true
-    Test-InstalledSystem
-    Test-ControlCenter
-    Measure-Idle
+    if ($Stock) {
+        $IsoPath = New-StockIso
+        New-TestVm
+        $seen = Start-FromDvd -Expect ([ordered]@{
+                setup    = 'Setup is starting|Installing Windows|Collecting information|Copying Windows|product key|licen[cs]e terms'
+                language = 'Language to install'
+            })
+        if ($seen -eq 'language') { throw 'Windows Setup did not use the answer file.' }
+        Wait-StockDesktop
+        Add-Check 'Unchanged Windows 10 Pro installs unattended' $true
+        Get-VMDvdDrive -VMName $vmName | Set-VMDvdDrive -Path $null
+        Invoke-Test 'Memory is measured five minutes after a restart' { Measure-Idle }
+    } else {
+        New-TestVm
+        Start-Installer
+        Invoke-InstallerPages
+        Wait-Setup
+        Add-Check 'Windows Setup finished from the KRB installer' $true
+        Stop-AfterSetup
+        Add-TestAccount
+        Get-VMDvdDrive -VMName $vmName | Set-VMDvdDrive -Path $null
+        Start-VM -Name $vmName
+        Wait-Desktop
+        Add-Check 'The desktop appears after first sign-in' $true
+        Test-InstalledSystem
+        Test-ControlCenter
+        Invoke-Test 'Memory is measured five minutes after a restart' { Measure-Idle }
+        Invoke-Test "'krb rollback' restores every original value" { Test-Rollback }
+        Invoke-Test 'Windows recovery starts from the disk' { Test-Recovery }
+        Invoke-Test '"Repair this PC" on the installer opens Windows recovery' { Test-RepairButton }
+    }
 } catch {
     Add-Check 'The test ran to the end' $false $_.Exception.Message
     Write-KrbVmLog $_.ScriptStackTrace

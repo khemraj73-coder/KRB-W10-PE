@@ -147,13 +147,22 @@ function Send-KrbVmKey {
     }
 }
 
+# A letter typed while a modifier is held (Windows+R, for example).
+function Send-KrbVmChord {
+    param(
+        [Parameter(Mandatory)] [ValidateSet('Alt', 'Windows')] [string] $Modifier,
+        [Parameter(Mandatory)] [ValidatePattern('^[A-Z]$')] [string] $Letter
+    )
+    Invoke-KrbVmKeyboard -Method PressKey -Arguments @{ keyCode = [uint32] $script:KeyCodes[$Modifier] }
+    Invoke-KrbVmKeyboard -Method TypeKey -Arguments @{ keyCode = [uint32] [char] $Letter.ToUpperInvariant() }
+    Invoke-KrbVmKeyboard -Method ReleaseKey -Arguments @{ keyCode = [uint32] $script:KeyCodes[$Modifier] }
+    Start-Sleep -Milliseconds 700
+}
+
 # Alt plus a letter: the underlined shortcut of a button or check box.
 function Send-KrbVmShortcut {
     param([Parameter(Mandatory)] [ValidatePattern('^[A-Z]$')] [string] $Letter)
-    Invoke-KrbVmKeyboard -Method PressKey -Arguments @{ keyCode = [uint32] $script:KeyCodes.Alt }
-    Invoke-KrbVmKeyboard -Method TypeKey -Arguments @{ keyCode = [uint32] [char] $Letter }
-    Invoke-KrbVmKeyboard -Method ReleaseKey -Arguments @{ keyCode = [uint32] $script:KeyCodes.Alt }
-    Start-Sleep -Milliseconds 700
+    Send-KrbVmChord -Modifier Alt -Letter $Letter
 }
 
 function Send-KrbVmText {
@@ -257,4 +266,4 @@ function Wait-KrbVmScreen {
 }
 
 Export-ModuleMember -Function Initialize-KrbVmConsole, Write-KrbVmLog, Read-KrbVmScreen, Send-KrbVmKey,
-    Send-KrbVmShortcut, Send-KrbVmText, Invoke-KrbVmClick, Wait-KrbVmScreen, Test-KrbVmOcr
+    Send-KrbVmChord, Send-KrbVmShortcut, Send-KrbVmText, Invoke-KrbVmClick, Wait-KrbVmScreen, Test-KrbVmOcr

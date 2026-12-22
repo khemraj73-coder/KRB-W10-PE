@@ -21,11 +21,14 @@ concurrency:
 
 jobs:
   vm-boot:
-    name: Build the ISO and install it (${{ matrix.firmware }})
+    name: Install in a VM (${{ matrix.name }})
     strategy:
       fail-fast: false
       matrix:
-        firmware: [uefi, bios]
+        include:
+          - { name: uefi, firmware: uefi, windows: krb }
+          - { name: bios, firmware: bios, windows: krb }
+          - { name: stock, firmware: uefi, windows: stock } # unchanged Windows 10, for comparison
     runs-on: windows-2022
     timeout-minutes: 240
     permissions:
@@ -69,6 +72,7 @@ jobs:
           }
 
       - name: Build the ISO
+        if: matrix.windows == 'krb'
         shell: powershell
         run: |
           try {
@@ -83,13 +87,16 @@ jobs:
       - name: Install it in a virtual machine
         shell: powershell
         timeout-minutes: 180
-        run: ./tests/vm/Invoke-KrbVmTest.ps1 -IsoPath "$env:KRB_VM_WORK\out\KRB-test.iso" -ResultDirectory "$PWD\results\vm" -VmDirectory "$env:KRB_VM_WORK\vm" -Firmware ${{ matrix.firmware }}
+        run: |
+          $source = @{ IsoPath = "$env:KRB_VM_WORK\out\KRB-test.iso" }
+          if ('${{ matrix.windows }}' -eq 'stock') { $source = @{ Stock = $true; MediaDirectory = "$env:KRB_VM_WORK\media" } }
+          ./tests/vm/Invoke-KrbVmTest.ps1 @source -ResultDirectory "$PWD\results\vm" -VmDirectory "$env:KRB_VM_WORK\vm" -Firmware ${{ matrix.firmware }}
 
       - name: Upload screenshots and logs
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: vm-boot-results-${{ matrix.firmware }}
+          name: vm-boot-results-${{ matrix.name }}
           path: results
       # TEMPORARY: makes results readable through api.github.com while this is developed.
       - name: Publish results (temporary)
@@ -97,4 +104,4 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: ./tests/integration/Publish-ResultBlob.ps1 -Path results -Label vm-boot-${{ matrix.firmware }}
+        run: ./tests/integration/Publish-ResultBlob.ps1 -Path results -Label vm-boot-${{ matrix.name }}
