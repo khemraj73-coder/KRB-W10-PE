@@ -10,6 +10,7 @@ $ProgressPreference = 'SilentlyContinue'
 $script:RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Import-Module (Join-Path $script:RepoRoot 'src\common\KrbCommon.psm1') -DisableNameChecking
 Import-Module (Join-Path $script:RepoRoot 'src\installer\KrbInstall.Core.psm1') -DisableNameChecking
+Import-Module (Join-Path $script:RepoRoot 'src\builder\KrbGuides.psm1') -DisableNameChecking
 
 $script:HiveName = 'KRB_OFFLINE'
 
@@ -250,6 +251,7 @@ function Copy-KrbPayload {
     foreach ($doc in 'USER-GUIDE.md', 'USER-GUIDE.ne.md', 'KNOWN-ISSUES.md', 'RELEASE-NOTES.md', 'THIRD-PARTY-NOTICES.md') {
         Copy-Item -LiteralPath (Join-Path $repo "docs\$doc") -Destination (Join-Path $Destination 'docs') -Force
     }
+    ConvertTo-KrbGuidePages -Directory (Join-Path $Destination 'docs')   # readable pages for the browser
     Convert-KrbImageToBmp -Source (Join-Path $repo 'assets\branding\krb-logo-256.png') -Destination (Join-Path $Destination 'assets\branding\oemlogo.bmp') -Width 120 -Height 120
     Write-KrbJson -Path (Join-Path $Destination 'version.json') -InputObject ([ordered]@{ version = $Version })
 }

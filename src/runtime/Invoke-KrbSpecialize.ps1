@@ -82,8 +82,8 @@ Invoke-Step 'Add Start menu shortcuts' {
     $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     $shortcuts = @(
         @{ Name = 'KRB Control Center'; Target = $powershell; Arguments = ('-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File "{0}"' -f (Join-Path $PSScriptRoot 'ControlCenter.ps1')); Icon = 'control-center.ico'; Window = 7 }
-        @{ Name = 'KRB User Guide'; Target = "$env:SystemRoot\System32\notepad.exe"; Arguments = ('"{0}"' -f (Join-Path $root 'docs\USER-GUIDE.md')); Icon = 'control-center.ico'; Window = 1 }
-        @{ Name = 'KRB User Guide (Nepali)'; Target = "$env:SystemRoot\System32\notepad.exe"; Arguments = ('"{0}"' -f (Join-Path $root 'docs\USER-GUIDE.ne.md')); Icon = 'control-center.ico'; Window = 1 }
+        @{ Name = 'KRB User Guide'; Target = (Join-Path $root 'docs\USER-GUIDE.html'); Arguments = ''; Icon = 'guide.ico'; Window = 1 }
+        @{ Name = 'KRB User Guide (Nepali)'; Target = (Join-Path $root 'docs\USER-GUIDE.ne.html'); Arguments = ''; Icon = 'guide-nepali.ico'; Window = 1 }
     )
     foreach ($s in $shortcuts) {
         $link = $shell.CreateShortcut((Join-Path $folder "$($s.Name).lnk"))

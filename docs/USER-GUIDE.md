@@ -44,7 +44,9 @@ with -SplitForFat32.
 4. Edition and profile: choose Windows 10 Pro and a performance profile.
    - Standard: glass surfaces, no animations.
    - Lite: opaque surfaces and fewer background services, for PCs with 4 GB of RAM.
-   You can type your product key now or leave it empty, and add the Nepali keyboard.
+
+   You can type your product key now or leave it empty. Choose the keyboard (the Nepali keyboard
+   can be added) and the time zone: Nepal (Kathmandu) is preselected.
 5. Disk:
    - "Erase one disk and install": everything on the chosen disk is deleted. You must tick the
      box and type ERASE.

@@ -371,6 +371,28 @@ def icon_control_center():
     return body
 
 
+def icon_guide():
+    """An open book, for the user guide."""
+    tile = '<rect x="12" y="12" width="232" height="232" rx="52" fill="#242830"/>'
+    pages = ('<path d="M128 76 C104 60 70 56 40 62 L40 186 C70 180 104 184 128 200 Z" fill="#F4F0E7"/>'
+             '<path d="M128 76 C152 60 186 56 216 62 L216 186 C186 180 152 184 128 200 Z" fill="#E6DFD0"/>'
+             '<path d="M128 74 V202" stroke="#D69A35" stroke-width="12" stroke-linecap="round"/>')
+    lines = ''.join(f'<path d="M{x1} {y} Q{(x1 + x2) / 2} {y - 6} {x2} {y + 2}" fill="none" stroke="#8CA9B8" '
+                    'stroke-width="9" stroke-linecap="round"/>'
+                    for y in (100, 126, 152) for x1, x2 in ((58, 108), (148, 198)))
+    return tile + pages + lines
+
+
+def icon_guide_nepali():
+    """The same book with the first Devanagari consonant, for the Nepali guide."""
+    tile = '<rect x="12" y="12" width="232" height="232" rx="52" fill="#242830"/>'
+    page = ('<rect x="56" y="40" width="144" height="176" rx="14" fill="#F4F0E7"/>'
+            '<rect x="56" y="40" width="26" height="176" rx="12" fill="#D69A35"/>')
+    bold = Font(ASSETS / "fonts" / "Poppins-Bold.ttf")
+    glyph, width = bold.path("क", 0, 0, 108, "#242830")
+    return tile + page + f'<g transform="translate({141 - width / 2} 162)">{glyph}</g>'
+
+
 def dib(image):
     """32-bit bitmap entry with AND mask, readable by every Windows icon loader."""
     w, h = image.size
@@ -418,6 +440,8 @@ def make_icons():
         "network": icon_network(),
         "user-folder": icon_user_folder(),
         "control-center": icon_control_center(),
+        "guide": icon_guide(),
+        "guide-nepali": icon_guide_nepali(),
     }
     for name, body in icons.items():
         (out / "svg" / f"{name}.svg").write_text(svg_doc(256, 256, body), encoding="utf-8")

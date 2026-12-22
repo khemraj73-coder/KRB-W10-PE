@@ -223,15 +223,17 @@ function New-CcHomePage {
     $page = New-CcFlow -Fill
     $page.Controls.Add((New-CcLabel (Get-CcMemoryText) 12))
     $page.Controls.Add((New-CcLabel (Get-CcUptimeText) 10 -Role muted))
-    $page.Controls.Add((New-CcLabel ((T 'ccProfile') -f $script:TweakProfile) 10 -Role muted -Bottom 12))
+    $profileName = @{ standard = 'Standard'; lite = 'Lite' }[$script:TweakProfile]
+    if (-not $profileName) { $profileName = $script:TweakProfile }
+    $page.Controls.Add((New-CcLabel ((T 'ccProfile') -f $profileName) 10 -Role muted -Bottom 12))
     $page.Controls.Add((New-CcButton (T 'ccHealth') { Invoke-Safely { Start-KrbCli @('health') } } -Primary -Width 320))
     $page.Controls.Add((New-CcButton (T 'ccMeasure') { Invoke-Safely { Start-KrbCli @('measure', '-Label', 'control-center') } } -Width 320))
     $page.Controls.Add((New-CcButton (T 'ccRestorePoint') { Invoke-Safely { Start-KrbCli @('restorepoint') } } -Width 320))
     $page.Controls.Add((New-CcButton (T 'ccUpdate') { Invoke-Safely { Start-Process 'ms-settings:windowsupdate' } } -Width 320))
     $page.Controls.Add((New-CcButton (T 'ccGuide') {
                 Invoke-Safely {
-                    $guide = 'USER-GUIDE.md'; if ($script:Lang -eq 'ne') { $guide = 'USER-GUIDE.ne.md' }
-                    Start-Process -FilePath "$env:SystemRoot\System32\notepad.exe" -ArgumentList ('"{0}"' -f (Join-Path $script:Root "docs\$guide"))
+                    $guide = 'USER-GUIDE.html'; if ($script:Lang -eq 'ne') { $guide = 'USER-GUIDE.ne.html' }
+                    Start-Process -FilePath (Join-Path $script:Root "docs\$guide")   # opens in the browser
                 }
             } -Width 320))
     $page.Controls.Add((New-CcLabel (T 'ccEsu') 9.5 -Role calm -Top 16 -Width 560))

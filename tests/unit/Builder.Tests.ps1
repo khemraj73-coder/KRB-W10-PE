@@ -98,6 +98,21 @@ Describe 'Build outputs' {
     }
 }
 
+Describe 'Guide pages' {
+    BeforeAll { Import-Module (Join-Path $script:Repo 'src\builder\KrbGuides.psm1') -Force -DisableNameChecking }
+
+    It 'turns lists, continuation lines and code blocks into HTML' {
+        $markdown = @(
+            '# Title', '', '1. One <x> `a|b`', '   - nested', '   still item one', '2. Two', '', 'Type:', '', '    krb status', '    krb apply', '', 'See KNOWN-ISSUES.md.'
+        ) -join "`n"
+        $html = ConvertTo-KrbGuideHtml -Markdown $markdown
+        $html | Should -Match '<title>Title</title>'
+        $html | Should -Match '<ol><li>One &lt;x&gt; <code>a\|b</code><ul><li>nested</li></ul>\s*<br>still item one</li><li>Two</li></ol>'
+        $html | Should -Match '<pre><code>krb status\nkrb apply</code></pre>'
+        $html | Should -Match '<a href="KNOWN-ISSUES\.html">KNOWN-ISSUES\.html</a>'
+    }
+}
+
 Describe 'Installed layout' {
     BeforeAll {
         $script:Payload = Join-Path $TestDrive 'Program Files\KRB'
@@ -108,9 +123,21 @@ Describe 'Installed layout' {
         foreach ($file in 'runtime\krb.ps1', 'runtime\krb.cmd', 'runtime\KrbCommon.psm1', 'runtime\KrbNepaliDate.psm1', 'runtime\ControlCenter.ps1',
             'runtime\Invoke-KrbSpecialize.ps1', 'config\tweaks.json', 'config\nepali-calendar.json', 'assets\branding\oemlogo.bmp',
             'assets\wallpapers\krb-himal-dawn-1920x1080.jpg', 'assets\icons\this-pc.ico', 'assets\sounds\krb-chime.wav',
-            'docs\USER-GUIDE.md', 'docs\USER-GUIDE.ne.md', 'docs\KNOWN-ISSUES.md', 'docs\RELEASE-NOTES.md', 'docs\THIRD-PARTY-NOTICES.md', 'assets\fonts\OFL.txt', 'version.json') {
+            'docs\USER-GUIDE.md', 'docs\USER-GUIDE.ne.md', 'docs\KNOWN-ISSUES.md', 'docs\RELEASE-NOTES.md', 'docs\THIRD-PARTY-NOTICES.md', 'assets\fonts\OFL.txt', 'version.json',
+            'docs\USER-GUIDE.html', 'docs\USER-GUIDE.ne.html', 'docs\KNOWN-ISSUES.html', 'assets\icons\guide.ico', 'assets\icons\guide-nepali.ico') {
             Join-Path $script:Payload $file | Should -Exist
         }
+    }
+
+    It 'makes the guides readable pages that link to each other' {
+        $english = Get-Content -LiteralPath (Join-Path $script:Payload 'docs\USER-GUIDE.html') -Raw -Encoding UTF8
+        $nepali = Get-Content -LiteralPath (Join-Path $script:Payload 'docs\USER-GUIDE.ne.html') -Raw -Encoding UTF8
+        $english | Should -Match '<h1>KRB-W10-PE user guide</h1>'
+        $english | Should -Match 'href="USER-GUIDE\.ne\.html"'
+        $english | Should -Match '<code>krb rollback</code>'
+        $english | Should -Not -Match '(?m)^#'
+        $nepali | Should -Match '<html lang="ne">'
+        $nepali | Should -Match ([string] [char] 0x0928)   # Devanagari survives
     }
 
     It 'runs "krb status" from the installed location' {
