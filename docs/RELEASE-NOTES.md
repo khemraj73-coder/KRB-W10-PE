@@ -8,8 +8,8 @@ First version of KRB-W10-PE for Windows 10 Pro 22H2 x64.
   and SHA-256 checksum.
 - Branded installer front end for Windows PE in English and Nepali, with explicit disk erase
   confirmation.
-- Original KRB-W10-PE artwork: logo with a traditional Nepali swastika (स्वस्तिक), wallpapers,
-  icons, notification chime and dark theme.
+- Original KRB-W10-PE artwork: liquid-glass monogram, black wordmark, wallpapers, icons,
+  notification chime and dark theme.
 - Reversible Standard and Lite tuning profiles, `krb` command line and KRB Control Center with
   Bikram Sambat date.
 - Health check, performance measurement, restore points and reinstallation of removed apps.
