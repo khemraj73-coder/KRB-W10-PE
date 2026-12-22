@@ -145,6 +145,66 @@ Describe 'Reversible registry changes' {
     }
 }
 
+Describe 'Policy values (only an administrator can write them in a user hive)' {
+    BeforeEach {
+        [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKeyTree('Software\KRB-Tests', $false)
+        $script:Journal = Join-Path $TestDrive "$([guid]::NewGuid().ToString('N')).json"
+        Set-Value 'Plain' 5 'DWord'
+        $script:Mixed = New-TestCatalog @((New-RegOp -Name 'Plain' -Value 1), (New-RegOp -Name 'Rule' -SubKey 'Policies\Explorer' -Value 1))
+    }
+
+    It 'leaves them to the elevated part when applying' {
+        $null = Invoke-KrbApply -Tweaks $script:Mixed.Tweaks -Catalog $script:Mixed -Scope User -JournalPath $script:Journal -Policy SkipPolicy
+        (Get-Value 'Plain').Data | Should -Be 1
+        Get-Value 'Rule' 'Policies\Explorer' | Should -BeNullOrEmpty
+        $null = Invoke-KrbApply -Tweaks $script:Mixed.Tweaks -Catalog $script:Mixed -Scope User -JournalPath $script:Journal -Policy PolicyOnly
+        (Get-Value 'Rule' 'Policies\Explorer').Data | Should -Be 1
+        $null = Invoke-KrbRollback -Catalog $script:Mixed -Scope User -JournalPath $script:Journal
+        (Get-Value 'Plain').Data | Should -Be 5
+        Get-Value 'Rule' 'Policies\Explorer' | Should -BeNullOrEmpty
+    }
+
+    It 'leaves them to the elevated part when rolling back, without a failure' {
+        (Invoke-TestApply $script:Mixed $script:Journal)[0].Failed | Should -Be 0
+        $results = @(Invoke-KrbRollback -Catalog $script:Mixed -Scope User -JournalPath $script:Journal -Policy SkipPolicy)
+        $results[0].Failed | Should -Be 0
+        (Get-Value 'Plain').Data | Should -Be 5
+        (Get-Value 'Rule' 'Policies\Explorer').Data | Should -Be 1
+        $null = Invoke-KrbRollback -Catalog $script:Mixed -Scope User -JournalPath $script:Journal -Policy PolicyOnly
+        Get-Value 'Rule' 'Policies\Explorer' | Should -BeNullOrEmpty
+        (Read-KrbJournal $script:Journal).Count | Should -Be 0
+    }
+
+    It 'knows policy keys by their path' {
+        Test-KrbPolicyOperation (New-RegOp -Name 'x' -SubKey 'Policies\Explorer') | Should -BeTrue
+        Test-KrbPolicyOperation (New-RegOp -Name 'x' -SubKey 'PoliciesNot') | Should -BeFalse
+    }
+}
+
+Describe 'Rollback order' {
+    It 'restores the lock screen picture before other settings, which Windows may change with it' {
+        $journalPath = Join-Path $TestDrive "$([guid]::NewGuid().ToString('N')).json"
+        $catalog = [pscustomobject]@{
+            Tweaks = @(
+                [pscustomobject]@{ id = 'test.picture'; title = 'p'; profile = 'standard'; operations = @([pscustomobject]@{ type = 'lockScreen'; path = 'C:\x.jpg' }) }
+                [pscustomobject]@{ id = 'test.value'; title = 'v'; profile = 'standard'; operations = @((New-RegOp -Name 'V')) }
+            )
+            Profiles = $script:Real.Profiles; Presets = $script:Real.Presets; Protected = $script:Real.Protected
+        }
+        $journal = @{ entries = [ordered]@{
+                'test.picture' = @{ ops = @(@{ type = 'lockScreen'; path = 'C:\old.jpg' }) }
+                'test.value'   = @{ ops = @(@{ type = 'registry'; hive = 'HKCU'; key = $script:TestKey; name = 'V'; existed = $false }) }
+            }
+        }
+        Set-Content -LiteralPath $journalPath -Value ($journal | ConvertTo-Json -Depth 6) -Encoding UTF8
+        $global:KrbRestored = New-Object System.Collections.ArrayList
+        Mock -ModuleName KrbTweaks Restore-KrbRecord { [void] $global:KrbRestored.Add($Record.type) }
+        $null = Invoke-KrbRollback -Catalog $catalog -Scope User -JournalPath $journalPath
+        ($global:KrbRestored -join ',') | Should -Be 'lockScreen,registry'
+        Remove-Variable -Name KrbRestored -Scope Global
+    }
+}
+
 Describe 'Visual effects' {
     It 'expands a preset into registry and live settings' {
         $tweak = $script:Real.Tweaks | Where-Object { $_.id -eq 'appearance.minimal-motion' }

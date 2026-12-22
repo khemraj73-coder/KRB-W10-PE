@@ -126,6 +126,12 @@ function Expand-KrbOperations {
     }
 }
 
+# Policy keys in a user's own hive can be written only with administrator rights.
+function Test-KrbPolicyOperation {
+    param([Parameter(Mandatory)] $Operation)
+    return ($Operation.type -eq 'registry' -and $Operation.hive -eq 'HKCU' -and $Operation.key -match '(^|\\)Policies(\\|$)')
+}
+
 function Get-KrbOperationScope {
     param([Parameter(Mandatory)] $Operation)
     switch ($Operation.type) {
@@ -497,7 +503,9 @@ function Invoke-KrbApply {
         [string] $KrbRoot,
         [string] $Preset,
         [switch] $Live,
-        [string] $BaselineJournalPath
+        [string] $BaselineJournalPath,
+        # SkipPolicy: without administrator rights; PolicyOnly: the elevated part that follows.
+        [ValidateSet('All', 'SkipPolicy', 'PolicyOnly')] [string] $Policy = 'All'
     )
     if (-not $Root) {
         $hive = [Microsoft.Win32.RegistryHive]::CurrentUser
@@ -516,16 +524,21 @@ function Invoke-KrbApply {
     $journal = Read-KrbJournal $JournalPath
     foreach ($tweak in $Tweaks) {
         $operations = @(Expand-KrbOperations -Tweak $tweak -Catalog $Catalog -Preset $Preset |
-                Where-Object { (Get-KrbOperationScope $_) -eq $Scope -and ($Live -or @('spi', 'lockScreen') -notcontains $_.type) })
+                Where-Object { (Get-KrbOperationScope $_) -eq $Scope -and ($Live -or @('spi', 'lockScreen') -notcontains $_.type) -and
+                    ($Policy -ne 'PolicyOnly' -or (Test-KrbPolicyOperation $_)) })
         if ($operations.Count -eq 0) { continue }
         $records = [ordered]@{}
         if ($journal.Contains($tweak.id)) {
             foreach ($r in @($journal[$tweak.id].ops)) { $records[(Get-KrbOperationKey $r)] = $r }
         }
         $failed = 0
+        $later = 0
         foreach ($op in $operations) {
             $reason = Test-KrbOperationAllowed -Operation $op -Protected $Catalog.Protected
             if ($reason) { Write-KrbLog "$($tweak.id): refused, $reason" 'ERROR'; $failed++; continue }
+            # A policy value that must change is left to the elevated part.
+            if ($Policy -eq 'SkipPolicy' -and (Test-KrbPolicyOperation $op) -and
+                -not (Test-KrbRegistryMatch -State (Get-KrbRegistryState -Root $Root -SubKey $op.key -Name $op.name) -Operation $op -KrbRoot $KrbRoot)) { $later++; continue }
             try {
                 $record = Invoke-KrbOperation -Operation $op -Root $Root -KrbRoot $KrbRoot -Baseline $baseline
                 $opKey = Get-KrbOperationKey $op
@@ -540,7 +553,9 @@ function Invoke-KrbApply {
             $journal[$tweak.id] = [ordered]@{ appliedAt = (Get-Date).ToString('o'); ops = @($records.Values) }
             Save-KrbJournal -Path $JournalPath -Entries $journal -Scope $Scope
         }
-        [pscustomobject]@{ Id = $tweak.id; Title = $tweak.title; Scope = $Scope; Operations = $operations.Count; Failed = $failed }
+        if ($later -lt $operations.Count) {
+            [pscustomobject]@{ Id = $tweak.id; Title = $tweak.title; Scope = $Scope; Operations = $operations.Count - $later; Failed = $failed }
+        }
     }
 }
 
@@ -593,7 +608,8 @@ function Invoke-KrbRollback {
         [Parameter(Mandatory)] [ValidateSet('Machine', 'User')] [string] $Scope,
         $Root,
         [Parameter(Mandatory)] [string] $JournalPath,
-        [switch] $Live
+        [switch] $Live,
+        [ValidateSet('All', 'SkipPolicy', 'PolicyOnly')] [string] $Policy = 'All'
     )
     if (-not $Root) {
         $hive = [Microsoft.Win32.RegistryHive]::CurrentUser
@@ -603,6 +619,9 @@ function Invoke-KrbRollback {
     $journal = Read-KrbJournal $JournalPath
     if ($Id) { $targets = @($Id | Where-Object { $journal.Contains($_) }) } else { $targets = @($journal.Keys) }
     [array]::Reverse($targets)
+    # Restoring the lock screen picture makes Windows change related settings, so it goes first.
+    $pictures = @($targets | Where-Object { @($journal[$_].ops | ForEach-Object { $_.type }) -contains 'lockScreen' })
+    $targets = $pictures + @($targets | Where-Object { $pictures -notcontains $_ })
 
     foreach ($tweakId in $targets) {
         $tweak = $Catalog.Tweaks | Where-Object { $_.id -eq $tweakId } | Select-Object -First 1
@@ -615,11 +634,14 @@ function Invoke-KrbRollback {
         $records = @($journal[$tweakId].ops)
         [array]::Reverse($records)
         $remaining = @()
+        $later = 0
         foreach ($record in $records) {
             if (-not $allowed.ContainsKey((Get-KrbOperationKey $record))) {
                 Write-KrbLog "${tweakId}: unexpected journal record ignored." 'WARN'
                 continue
             }
+            $isPolicy = Test-KrbPolicyOperation $record
+            if (($Policy -eq 'SkipPolicy' -and $isPolicy) -or ($Policy -eq 'PolicyOnly' -and -not $isPolicy)) { $remaining += $record; $later++; continue }
             try { Restore-KrbRecord -Record $record -Root $Root -Live:$Live } catch {
                 Write-KrbLog "${tweakId}: could not restore $($record.type): $($_.Exception.Message)" 'WARN'
                 $remaining += $record
@@ -627,7 +649,9 @@ function Invoke-KrbRollback {
         }
         if ($remaining.Count -gt 0) { [array]::Reverse($remaining); $journal[$tweakId].ops = $remaining } else { $journal.Remove($tweakId) }
         Save-KrbJournal -Path $JournalPath -Entries $journal -Scope $Scope
-        [pscustomobject]@{ Id = $tweakId; Scope = $Scope; Restored = ($records.Count - $remaining.Count); Failed = $remaining.Count }
+        if ($later -lt $records.Count) {
+            [pscustomobject]@{ Id = $tweakId; Scope = $Scope; Restored = ($records.Count - $remaining.Count); Failed = $remaining.Count - $later }
+        }
     }
 }
 
@@ -671,6 +695,6 @@ function Get-KrbTweakState {
 }
 
 Export-ModuleMember -Function Get-KrbRoot, Get-KrbJournalPath, Get-KrbCatalog, Get-KrbProfileTweaks, Select-KrbTweaks, Get-KrbProfilePreset, Test-KrbOperationAllowed,
-    Expand-KrbOperations, Get-KrbOperationScope, Get-KrbOperationKey, ConvertTo-KrbRegistryData, Get-KrbRegistryState,
+    Expand-KrbOperations, Get-KrbOperationScope, Test-KrbPolicyOperation, Get-KrbOperationKey, ConvertTo-KrbRegistryData, Get-KrbRegistryState,
     Read-KrbJournal, Invoke-KrbApply, Invoke-KrbRollback, Get-KrbTweakState, Set-KrbWallpaper, Send-KrbSettingChange,
     Initialize-KrbNativeMethods, Set-KrbLockScreen

@@ -28,7 +28,8 @@ param(
     [string] $Compare,
     [switch] $MachineOnly,
     [switch] $NoRestorePoint,
-    [switch] $Pause
+    [switch] $Pause,
+    [ValidatePattern('^S-1-(5-21|12-1)(-\d+)+$')] [string] $UserSid   # set for the elevated window
 )
 
 $ErrorActionPreference = 'Stop'
@@ -55,9 +56,38 @@ function Invoke-ElevatedSelf {
         $p = Start-Process -FilePath $exe -ArgumentList $line -Verb RunAs -Wait -PassThru
         if ($p.ExitCode -ne 0) { $script:ExitCode = $p.ExitCode }
     } catch {
-        Write-KrbLog 'Administrator approval was not given; system-wide changes were not made.' 'WARN'
+        Write-KrbLog 'Administrator approval was not given; the changes that need it were not made.' 'WARN'
         $script:ExitCode = 1
     }
+}
+
+# Only an administrator can write a user's policy values. The elevated window changes them in the
+# signed-in user's hive and journal, found by their SID (it may run as another administrator).
+function Open-UserHive {
+    param([string] $Sid)
+    $profileKey = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$Sid"
+    $folder = [Environment]::ExpandEnvironmentVariables((Get-ItemProperty -Path $profileKey).ProfileImagePath)
+    $users = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::Users, [Microsoft.Win32.RegistryView]::Registry64)
+    $root = $users.OpenSubKey($Sid, $true)
+    if (-not $root) { throw "The settings of user $Sid are not loaded." }
+    return @{ Root = $root; Journal = (Join-Path $folder 'AppData\Local\KRB\state\user.json') }
+}
+
+function Test-PolicyOperations {
+    param($Tweaks, $Catalog, $Preset)
+    foreach ($t in $Tweaks) {
+        if (@(Expand-KrbOperations -Tweak $t -Catalog $Catalog -Preset $Preset | Where-Object { Test-KrbPolicyOperation $_ }).Count) { return $true }
+    }
+    return $false
+}
+
+function Test-PolicyPending {
+    param([string] $Path, [string[]] $Ids)
+    foreach ($entry in (Read-KrbJournal $Path).GetEnumerator()) {
+        if ($Ids -and $Ids -notcontains $entry.Key) { continue }
+        if (@($entry.Value.ops | Where-Object { Test-KrbPolicyOperation $_ }).Count) { return $true }
+    }
+    return $false
 }
 
 function Test-MachineOperations {
@@ -110,18 +140,28 @@ function Invoke-Apply {
     $catalog = Get-KrbCatalog
     $tweaks = Get-SelectedTweaks $catalog
     $preset = Get-KrbProfilePreset -Catalog $catalog -TweakProfile (Get-ActiveProfile)
+    $admin = Test-KrbAdmin
+    $policyLater = $false
     if (-not $MachineOnly) {
-        $results = @(Invoke-KrbApply -Tweaks $tweaks -Catalog $catalog -Scope User -Live -Preset $preset -JournalPath (Get-KrbJournalPath User) -BaselineJournalPath (Get-KrbJournalPath DefaultUser))
+        $policy = 'All'
+        if (-not $admin) { $policy = 'SkipPolicy'; $policyLater = Test-PolicyOperations $tweaks $catalog $preset }
+        $results = @(Invoke-KrbApply -Tweaks $tweaks -Catalog $catalog -Scope User -Live -Preset $preset -Policy $policy -JournalPath (Get-KrbJournalPath User) -BaselineJournalPath (Get-KrbJournalPath DefaultUser))
         Show-Results $results
         if ($results.Count) { Send-KrbSettingChange }
     }
-    if (-not (Test-MachineOperations $tweaks $catalog)) { return }
-    if (-not (Test-KrbAdmin)) {
+    if (-not $policyLater -and -not $UserSid -and -not (Test-MachineOperations $tweaks $catalog)) { return }
+    if (-not $admin) {
         $forward = @('apply', '-MachineOnly')
         if ($TweakProfile) { $forward += @('-TweakProfile', $TweakProfile) }
         if ($Id) { $forward += @('-Id', ($Id -join ',')) }
+        if ($policyLater) { $forward += @('-UserSid', [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value) }
         Invoke-ElevatedSelf $forward
         return
+    }
+    if ($UserSid) {
+        $hive = Open-UserHive $UserSid
+        try { Show-Results @(Invoke-KrbApply -Tweaks $tweaks -Catalog $catalog -Scope User -Root $hive.Root -Preset $preset -Policy PolicyOnly -JournalPath $hive.Journal -BaselineJournalPath (Get-KrbJournalPath DefaultUser)) }
+        finally { $hive.Root.Close() }
     }
     if (-not $NoRestorePoint) {
         try { New-KrbRestorePoint -Description 'Before KRB apply' | Out-Null; Write-KrbLog 'Restore point created.' 'OK' }
@@ -162,18 +202,30 @@ function Restore-DefaultProfile {
 
 function Invoke-Rollback {
     $catalog = Get-KrbCatalog
+    $admin = Test-KrbAdmin
+    $policyLater = $false
     if (-not $MachineOnly) {
-        $results = @(Invoke-KrbRollback -Catalog $catalog -Id $Id -Scope User -Live -JournalPath (Get-KrbJournalPath User))
+        $policy = 'All'
+        if (-not $admin) { $policy = 'SkipPolicy' }
+        $results = @(Invoke-KrbRollback -Catalog $catalog -Id $Id -Scope User -Live -Policy $policy -JournalPath (Get-KrbJournalPath User))
         Show-Results $results
         if ($results.Count) { Send-KrbSettingChange }
+        if (-not $admin) { $policyLater = Test-PolicyPending (Get-KrbJournalPath User) $Id }
     }
-    $machineWork = (Test-JournalHas (Get-KrbJournalPath Machine) $Id) -or (Test-JournalHas (Get-KrbJournalPath DefaultUser) $Id) -or (-not $Id)
+    $machineWork = $policyLater -or $UserSid -or (Test-JournalHas (Get-KrbJournalPath Machine) $Id) -or
+        (Test-JournalHas (Get-KrbJournalPath DefaultUser) $Id) -or (-not $Id)
     if (-not $machineWork) { return }
-    if (-not (Test-KrbAdmin)) {
+    if (-not $admin) {
         $forward = @('rollback', '-MachineOnly')
         if ($Id) { $forward += @('-Id', ($Id -join ',')) }
+        if ($policyLater) { $forward += @('-UserSid', [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value) }
         Invoke-ElevatedSelf $forward
         return
+    }
+    if ($UserSid) {
+        $hive = Open-UserHive $UserSid
+        try { Show-Results @(Invoke-KrbRollback -Catalog $catalog -Id $Id -Scope User -Root $hive.Root -Policy PolicyOnly -JournalPath $hive.Journal) }
+        finally { $hive.Root.Close() }
     }
     Show-Results @(Invoke-KrbRollback -Catalog $catalog -Id $Id -Scope Machine -JournalPath (Get-KrbJournalPath Machine))
     Restore-DefaultProfile $catalog
