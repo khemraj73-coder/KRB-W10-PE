@@ -8,6 +8,7 @@
     krb rollback                        Undo everything KRB changed (one command)
     krb rollback -Id <id,id>            Undo selected tweaks
     krb effects on|off|windows          Visual effects switch (Glass, Lite, Windows default)
+    krb wallpaper dawn|night|graphite   Switch between the KRB wallpapers
     krb restorepoint [-Name <text>]     Create a System Restore point
     krb apps [list|restore <name|all>]  Reinstall apps the build removed
     krb measure [-Label x] [-Compare f] Measure RAM and CPU use
@@ -78,6 +79,11 @@ function Show-Results {
     }
 }
 
+function Get-ActiveProfile {
+    if ($TweakProfile) { return $TweakProfile }
+    return (Get-KrbProp (Get-KrbInstallInfo) 'profile' 'standard')
+}
+
 function Get-SelectedTweaks {
     param($Catalog)
     if ($Id) {
@@ -85,21 +91,17 @@ function Get-SelectedTweaks {
         if ($unknown) { throw "Unknown tweak id(s): $($unknown -join ', '). Run 'krb status' to list them." }
         return @($Catalog.Tweaks | Where-Object { $Id -contains $_.id })
     }
-    $selected = $TweakProfile
-    if (-not $selected) {
-        $info = Get-KrbInstallInfo
-        $selected = Get-KrbProp $info 'profile' 'standard'
-    }
-    return @(Get-KrbProfileTweaks -Catalog $Catalog -TweakProfile $selected | Where-Object { -not (Get-KrbProp $_ 'defaultUserOnly' $false) })
+    return @(Select-KrbTweaks -Catalog $Catalog -TweakProfile (Get-ActiveProfile) -Context CurrentUser)
 }
 
 function Invoke-Status {
     $catalog = Get-KrbCatalog
     $info = Get-KrbInstallInfo
     if ($info) { Write-Host ("KRB-W10-PE {0}, profile '{1}'" -f (Get-KrbProp $info 'version' '?'), (Get-KrbProp $info 'profile' '?')) }
+    $preset = Get-KrbProfilePreset -Catalog $catalog -TweakProfile (Get-ActiveProfile)
     $rows = foreach ($t in $catalog.Tweaks) {
         if (Get-KrbProp $t 'defaultUserOnly' $false) { continue }
-        [pscustomobject]@{ State = (Get-KrbTweakState -Tweak $t -Catalog $catalog); Profile = $t.profile; Id = $t.id; Title = $t.title }
+        [pscustomobject]@{ State = (Get-KrbTweakState -Tweak $t -Catalog $catalog -Preset $preset); Profile = $t.profile; Id = $t.id; Title = $t.title }
     }
     $rows | Format-Table -AutoSize | Out-Host
 }
@@ -107,8 +109,9 @@ function Invoke-Status {
 function Invoke-Apply {
     $catalog = Get-KrbCatalog
     $tweaks = Get-SelectedTweaks $catalog
+    $preset = Get-KrbProfilePreset -Catalog $catalog -TweakProfile (Get-ActiveProfile)
     if (-not $MachineOnly) {
-        $results = @(Invoke-KrbApply -Tweaks $tweaks -Catalog $catalog -Scope User -Live -JournalPath (Get-KrbJournalPath User) -BaselineJournalPath (Get-KrbJournalPath DefaultUser))
+        $results = @(Invoke-KrbApply -Tweaks $tweaks -Catalog $catalog -Scope User -Live -Preset $preset -JournalPath (Get-KrbJournalPath User) -BaselineJournalPath (Get-KrbJournalPath DefaultUser))
         Show-Results $results
         if ($results.Count) { Send-KrbSettingChange }
     }
@@ -188,6 +191,17 @@ function Invoke-Effects {
     Write-KrbLog "Visual effects: $preset. Some changes appear after signing out." 'OK'
 }
 
+function Invoke-Wallpaper {
+    $files = @{ dawn = 'krb-himal-dawn-1920x1080.jpg'; night = 'krb-lock-screen-1920x1080.jpg'; graphite = 'krb-graphite-1920x1080.jpg' }
+    if (-not $files.ContainsKey([string] $Argument)) { throw 'Use: krb wallpaper dawn|night|graphite' }
+    $catalog = Get-KrbCatalog
+    # Applying the tweak first records the original wallpaper for 'krb rollback'.
+    $tweak = @($catalog.Tweaks | Where-Object { $_.id -eq 'appearance.wallpaper' })
+    Show-Results @(Invoke-KrbApply -Tweaks $tweak -Catalog $catalog -Scope User -Live -JournalPath (Get-KrbJournalPath User) -BaselineJournalPath (Get-KrbJournalPath DefaultUser))
+    Set-KrbWallpaper -Path (Join-Path (Get-KrbRoot) "assets\wallpapers\$($files[[string] $Argument])")
+    Write-KrbLog "Wallpaper: $Argument" 'OK'
+}
+
 function Invoke-RestorePoint {
     if (-not (Test-KrbAdmin)) {
         $forward = @('restorepoint')
@@ -219,6 +233,7 @@ function Invoke-Apps {
 
 function Invoke-Script {
     param([string] $Script, [hashtable] $Parameters = @{})
+    $global:LASTEXITCODE = 0
     & (Join-Path $PSScriptRoot $Script) @Parameters
     if ($LASTEXITCODE) { $script:ExitCode = $LASTEXITCODE }
 }
@@ -229,6 +244,7 @@ try {
         'apply' { Invoke-Apply }
         'rollback' { Invoke-Rollback }
         'effects' { Invoke-Effects }
+        'wallpaper' { Invoke-Wallpaper }
         'restorepoint' { Invoke-RestorePoint }
         'apps' { Invoke-Apps }
         'measure' {

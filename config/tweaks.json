@@ -4,13 +4,15 @@
   "profiles": {
     "standard": {
       "title": "Standard",
-      "description": "KRB look plus conservative, reversible tuning. Applied by default.",
-      "includes": ["standard"]
+      "description": "KRB look plus conservative, reversible tuning. Glass transparency, animations off.",
+      "includes": ["standard"],
+      "effectsPreset": "Glass"
     },
     "lite": {
       "title": "Lite",
-      "description": "Standard plus stronger memory savings for 4 GB PCs. Some features run less often.",
-      "includes": ["standard", "lite"]
+      "description": "Standard plus stronger memory savings for 4 GB PCs: opaque surfaces, fewer background services. Some features run less often.",
+      "includes": ["standard", "lite"],
+      "effectsPreset": "Lite"
     }
   },
   "tweaks": [
@@ -29,18 +31,18 @@
     {
       "id": "appearance.saffron-accent",
       "title": "Saffron accent colour",
-      "description": "Saffron (#F29F27) highlights for selections, toggles and links.",
+      "description": "Restrained saffron (#D69A35) highlights for selections, toggles and links.",
       "category": "appearance",
       "profile": "standard",
       "operations": [
         { "type": "registry", "hive": "HKCU", "key": "Control Panel\\Desktop", "name": "AutoColorization", "kind": "DWord", "value": 0 },
-        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\DWM", "name": "AccentColor", "kind": "DWord", "value": "0xFF279FF2" },
-        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\DWM", "name": "ColorizationColor", "kind": "DWord", "value": "0xC4F29F27" },
-        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\DWM", "name": "ColorizationAfterglow", "kind": "DWord", "value": "0xC4F29F27" },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\DWM", "name": "AccentColor", "kind": "DWord", "value": "0xFF359AD6" },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\DWM", "name": "ColorizationColor", "kind": "DWord", "value": "0xC4D69A35" },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\DWM", "name": "ColorizationAfterglow", "kind": "DWord", "value": "0xC4D69A35" },
         { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\DWM", "name": "ColorPrevalence", "kind": "DWord", "value": 0 },
-        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent", "name": "AccentColorMenu", "kind": "DWord", "value": "0xFF279FF2" },
-        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent", "name": "StartColorMenu", "kind": "DWord", "value": "0xFF1A82D9" },
-        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent", "name": "AccentPalette", "kind": "Binary", "value": "FFDCA600FFCA7300FFB54700F29F2700D9821A00A86010006E3D07002F6FDE00" }
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent", "name": "AccentColorMenu", "kind": "DWord", "value": "0xFF359AD6" },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent", "name": "StartColorMenu", "kind": "DWord", "value": "0xFF2D83B6" },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent", "name": "AccentPalette", "kind": "Binary", "value": "F3E1C200EBCD9A00E0B36800D69A3500B6832D00926924006B4D1B008CA9B800" }
       ]
     },
     {
@@ -99,6 +101,37 @@
       "profile": "standard",
       "operations": [
         { "type": "lockScreen", "path": "%KRB_ROOT%\\assets\\wallpapers\\krb-lock-screen-1920x1080.jpg" }
+      ]
+    },
+    {
+      "id": "appearance.default-theme",
+      "title": "KRB theme for new accounts",
+      "description": "New accounts start with the KRB-W10-PE theme. You can pick another theme in Settings > Personalization at any time.",
+      "category": "appearance",
+      "profile": "standard",
+      "operations": [
+        { "type": "registry", "hive": "HKLM", "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes", "name": "InstallTheme", "kind": "ExpandString", "value": "%SystemRoot%\\Resources\\Themes\\KRB.theme" }
+      ]
+    },
+    {
+      "id": "appearance.first-run",
+      "title": "Finish the look at first sign-in",
+      "description": "Each new account applies the effects, lock screen and wallpaper once, at its first sign-in.",
+      "category": "appearance",
+      "profile": "standard",
+      "defaultUserOnly": true,
+      "operations": [
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce", "name": "KrbFirstRun", "kind": "ExpandString", "value": "\"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \"%KRB_ROOT%\\runtime\\Invoke-KrbFirstRun.ps1\"" }
+      ]
+    },
+    {
+      "id": "appearance.transparency",
+      "title": "Glass transparency",
+      "description": "Transparency on Start, taskbar and Action Center. Included in the Glass effects preset.",
+      "category": "appearance",
+      "profile": "manual",
+      "operations": [
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "name": "EnableTransparency", "kind": "DWord", "value": 1 }
       ]
     },
     {

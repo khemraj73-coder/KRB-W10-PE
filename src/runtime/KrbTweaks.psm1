@@ -47,6 +47,11 @@ function Get-KrbCatalog {
     }
 }
 
+function Get-KrbProfilePreset {
+    param([Parameter(Mandatory)] $Catalog, [Parameter(Mandatory)] [string] $TweakProfile)
+    return (Get-KrbProp (Get-KrbProp $Catalog.Profiles $TweakProfile) 'effectsPreset' 'Glass')
+}
+
 function Get-KrbProfileTweaks {
     param([Parameter(Mandatory)] $Catalog, [Parameter(Mandatory)] [string] $TweakProfile)
     $definition = Get-KrbProp $Catalog.Profiles $TweakProfile
@@ -55,6 +60,19 @@ function Get-KrbProfileTweaks {
         throw "Unknown profile '$TweakProfile'. Known profiles: $known"
     }
     return @($Catalog.Tweaks | Where-Object { @($definition.includes) -contains $_.profile })
+}
+
+# The tweaks of a profile for one target: 'Machine' (system-wide changes), 'CurrentUser' (a signed-in
+# account) or 'DefaultUser' (the template for new accounts, the only target of defaultUserOnly tweaks).
+function Select-KrbTweaks {
+    param(
+        [Parameter(Mandatory)] $Catalog,
+        [Parameter(Mandatory)] [string] $TweakProfile,
+        [Parameter(Mandatory)] [ValidateSet('Machine', 'CurrentUser', 'DefaultUser')] [string] $Context
+    )
+    $tweaks = @(Get-KrbProfileTweaks -Catalog $Catalog -TweakProfile $TweakProfile)
+    if ($Context -eq 'DefaultUser') { return $tweaks }
+    return @($tweaks | Where-Object { -not (Get-KrbProp $_ 'defaultUserOnly' $false) })
 }
 
 # Returns $null when an operation is allowed, otherwise the reason it is refused.
@@ -66,6 +84,7 @@ function Test-KrbOperationAllowed {
             foreach ($prefix in @($Protected.registryKeyPrefixes)) {
                 if ($Operation.key.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { return "registry key is protected: $($Operation.key)" }
             }
+            if (@($Protected.registryValueNames) -contains $Operation.name) { return "registry value is protected: $($Operation.name)" }
         }
         'service' {
             if (@($Protected.services) -contains $Operation.name) { return "service is protected: $($Operation.name)" }
@@ -181,7 +200,7 @@ function Set-KrbRegistryData {
     }
     $key = $Root.CreateSubKey($SubKey)
     try { $key.SetValue($Name, $Data, [Microsoft.Win32.RegistryValueKind] $Kind) } finally { $key.Close() }
-    return , $created
+    return $created
 }
 
 function Remove-KrbRegistryValue {
@@ -599,13 +618,13 @@ function Invoke-KrbRollback {
 # ---------------------------------------------------------------------------------------------- status
 
 function Get-KrbTweakState {
-    param([Parameter(Mandatory)] $Tweak, [Parameter(Mandatory)] $Catalog, [string] $KrbRoot)
+    param([Parameter(Mandatory)] $Tweak, [Parameter(Mandatory)] $Catalog, [string] $KrbRoot, [string] $Preset)
     if (-not $KrbRoot) { $KrbRoot = Get-KrbRoot }
     $machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
     $user = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::CurrentUser, [Microsoft.Win32.RegistryView]::Registry64)
     $admin = Test-KrbAdmin
     $total = 0; $applied = 0; $unknown = 0
-    foreach ($op in @(Expand-KrbOperations -Tweak $Tweak -Catalog $Catalog)) {
+    foreach ($op in @(Expand-KrbOperations -Tweak $Tweak -Catalog $Catalog -Preset $Preset)) {
         $ok = $null
         switch ($op.type) {
             'registry' {
@@ -631,7 +650,7 @@ function Get-KrbTweakState {
     return 'Partial'
 }
 
-Export-ModuleMember -Function Get-KrbRoot, Get-KrbJournalPath, Get-KrbCatalog, Get-KrbProfileTweaks, Test-KrbOperationAllowed,
+Export-ModuleMember -Function Get-KrbRoot, Get-KrbJournalPath, Get-KrbCatalog, Get-KrbProfileTweaks, Select-KrbTweaks, Get-KrbProfilePreset, Test-KrbOperationAllowed,
     Expand-KrbOperations, Get-KrbOperationScope, Get-KrbOperationKey, ConvertTo-KrbRegistryData, Get-KrbRegistryState,
     Read-KrbJournal, Invoke-KrbApply, Invoke-KrbRollback, Get-KrbTweakState, Set-KrbWallpaper, Send-KrbSettingChange,
     Initialize-KrbNativeMethods, Set-KrbLockScreen
