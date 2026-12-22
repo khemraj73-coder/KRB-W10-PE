@@ -92,6 +92,29 @@
       ]
     },
     {
+      "id": "appearance.lock-screen",
+      "title": "Himal Night lock screen",
+      "description": "Sets the KRB lock screen for your account. Change it any time in Settings > Personalization.",
+      "category": "appearance",
+      "profile": "standard",
+      "operations": [
+        { "type": "lockScreen", "path": "%KRB_ROOT%\\assets\\wallpapers\\krb-lock-screen-1920x1080.jpg" }
+      ]
+    },
+    {
+      "id": "branding.system-info",
+      "title": "KRB system information",
+      "description": "Shows KRB-W10-PE and the support link on the About and System pages.",
+      "category": "branding",
+      "profile": "standard",
+      "operations": [
+        { "type": "registry", "hive": "HKLM", "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\OEMInformation", "name": "Manufacturer", "kind": "String", "value": "KRB-W10-PE" },
+        { "type": "registry", "hive": "HKLM", "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\OEMInformation", "name": "Model", "kind": "String", "value": "Personal Edition (Windows 10 Pro 22H2)" },
+        { "type": "registry", "hive": "HKLM", "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\OEMInformation", "name": "SupportURL", "kind": "String", "value": "https://github.com/khemraj73-coder/KRB-W10-PE" },
+        { "type": "registry", "hive": "HKLM", "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\OEMInformation", "name": "Logo", "kind": "String", "value": "%KRB_ROOT%\\assets\\branding\\oemlogo.bmp" }
+      ]
+    },
+    {
       "id": "explorer.show-extensions",
       "title": "Show file name extensions",
       "description": "Makes file types visible so that a fake document.pdf.exe is easier to spot.",
