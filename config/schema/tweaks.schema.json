@@ -1,0 +1,406 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "KRB tweak catalog",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "profiles": {
+      "type": "object",
+      "properties": {
+        "standard": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1
+            },
+            "includes": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "standard",
+                  "lite"
+                ]
+              },
+              "minItems": 1
+            },
+            "effectsPreset": {
+              "enum": [
+                "Glass",
+                "Lite",
+                "Windows"
+              ]
+            }
+          },
+          "required": [
+            "title",
+            "description",
+            "includes",
+            "effectsPreset"
+          ],
+          "additionalProperties": false
+        },
+        "lite": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1
+            },
+            "includes": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "standard",
+                  "lite"
+                ]
+              },
+              "minItems": 1
+            },
+            "effectsPreset": {
+              "enum": [
+                "Glass",
+                "Lite",
+                "Windows"
+              ]
+            }
+          },
+          "required": [
+            "title",
+            "description",
+            "includes",
+            "effectsPreset"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "standard",
+        "lite"
+      ],
+      "additionalProperties": false
+    },
+    "tweaks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z]+\\.[a-z0-9-]+$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "category": {
+            "enum": [
+              "appearance",
+              "branding",
+              "explorer",
+              "performance",
+              "privacy",
+              "security",
+              "services",
+              "shell",
+              "taskbar"
+            ]
+          },
+          "profile": {
+            "enum": [
+              "standard",
+              "lite",
+              "manual"
+            ]
+          },
+          "defaultUserOnly": {
+            "type": "boolean"
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "allOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "registry"
+                        },
+                        "hive": {
+                          "enum": [
+                            "HKLM",
+                            "HKCU"
+                          ]
+                        },
+                        "key": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "enum": [
+                            "String",
+                            "ExpandString",
+                            "DWord",
+                            "QWord",
+                            "Binary",
+                            "MultiString",
+                            "None"
+                          ]
+                        },
+                        "value": {
+                          "oneOf": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          ]
+                        },
+                        "action": {
+                          "enum": [
+                            "set",
+                            "delete"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "hive",
+                        "key",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "if": {
+                        "required": [
+                          "action"
+                        ],
+                        "properties": {
+                          "action": {
+                            "const": "delete"
+                          }
+                        }
+                      },
+                      "then": {},
+                      "else": {
+                        "required": [
+                          "kind",
+                          "value"
+                        ]
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "Binary",
+                              "None"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      "then": {
+                        "properties": {
+                          "value": {
+                            "type": "string",
+                            "pattern": "^([0-9A-Fa-f]{2})*$"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "kind": {
+                            "const": "DWord"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      "then": {
+                        "properties": {
+                          "value": {
+                            "oneOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^0x[0-9A-Fa-f]{1,8}$"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "const": "service"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "startType": {
+                      "enum": [
+                        "Automatic",
+                        "Manual",
+                        "Disabled"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "name",
+                    "startType"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "const": "task"
+                    },
+                    "path": {
+                      "type": "string",
+                      "pattern": "^\\\\(.*\\\\)?$"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "path",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "const": "feature"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "state": {
+                      "enum": [
+                        "Disabled"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "name",
+                    "state"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "const": "visualEffects"
+                    },
+                    "preset": {
+                      "enum": [
+                        "Glass",
+                        "Lite",
+                        "Windows"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "preset"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "const": "lockScreen"
+                    },
+                    "path": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "path"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "category",
+          "profile",
+          "operations"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    }
+  },
+  "required": [
+    "$schema",
+    "schemaVersion",
+    "profiles",
+    "tweaks"
+  ],
+  "additionalProperties": false
+}
