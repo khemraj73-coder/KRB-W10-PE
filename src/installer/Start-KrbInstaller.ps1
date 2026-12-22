@@ -1022,6 +1022,7 @@ function New-KrbWindow {
     if ($Preview) {
         $width, $height = $PreviewSize -split 'x'
         $bounds = New-Object System.Drawing.Rectangle(0, 0, ([int] $width), ([int] $height))
+        $form.MaximumSize = $bounds.Size   # screenshots may be larger than this PC's screen
     }
     $form.Bounds = $bounds
     $form.KeyPreview = $true

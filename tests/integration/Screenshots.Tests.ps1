@@ -15,18 +15,21 @@ BeforeAll {
 }
 
 Describe 'Screens' {
-    It 'renders every installer page from the Windows PE folder layout' {
-        $folder = Join-Path $script:Output 'installer'
-        & $script:PowerShell -NoProfile -STA -ExecutionPolicy Bypass -File (Join-Path $script:WinPe 'installer\Start-KrbInstaller.ps1') -Preview -RenderTo $folder
+    # 800x600 is the smallest screen the installer must fit; the others are common laptop and desktop sizes.
+    It 'renders every installer page from the Windows PE folder layout at <Size>' -ForEach @(
+        @{ Size = '1024x768'; Name = 'installer' }
+        @{ Size = '800x600'; Name = 'installer-800x600' }
+        @{ Size = '1366x768'; Name = 'installer-1366x768' }
+        @{ Size = '1920x1080'; Name = 'installer-1920x1080' }
+    ) {
+        $folder = Join-Path $script:Output $Name
+        & $script:PowerShell -NoProfile -STA -ExecutionPolicy Bypass -File (Join-Path $script:WinPe 'installer\Start-KrbInstaller.ps1') -Preview -PreviewSize $Size -RenderTo $folder
         $LASTEXITCODE | Should -Be 0
-        @(Get-ChildItem -Path $folder -Filter *.png).Count | Should -Be 12
-    }
-
-    It 'renders every installer page at 800x600, the smallest screen it must fit' {
-        $folder = Join-Path $script:Output 'installer-800x600'
-        & $script:PowerShell -NoProfile -STA -ExecutionPolicy Bypass -File (Join-Path $script:WinPe 'installer\Start-KrbInstaller.ps1') -Preview -PreviewSize 800x600 -RenderTo $folder
-        $LASTEXITCODE | Should -Be 0
-        @(Get-ChildItem -Path $folder -Filter *.png).Count | Should -Be 12
+        $pages = @(Get-ChildItem -Path $folder -Filter *.png)
+        $pages.Count | Should -Be 12
+        Add-Type -AssemblyName System.Drawing
+        $first = [System.Drawing.Image]::FromFile($pages[0].FullName)
+        try { "$($first.Width)x$($first.Height)" | Should -Be $Size } finally { $first.Dispose() }
     }
 
     It 'renders every Control Center page from the installed layout' {
