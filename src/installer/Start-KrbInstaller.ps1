@@ -1101,6 +1101,8 @@ try {
     if ($RenderTo) {
         New-Item -ItemType Directory -Force -Path $RenderTo | Out-Null
         $script:Form.Show()
+        # Windows limits a new window to the screen; a preview may be resized larger once it exists.
+        if ($Preview) { $script:Form.Size = $script:Form.MaximumSize }
         $script:State.DiskNumber = 0
         $shots = @(
             @{ Page = 'welcome' }, @{ Page = 'check' }, @{ Page = 'edition' }, @{ Page = 'disk' }, @{ Page = 'confirm'; Typed = 'ERASE'; Ack = $true },
