@@ -1,0 +1,22 @@
+{
+  "$schema": "./schema/apps.schema.json",
+  "description": "Preinstalled Store apps removed from the image (provisioned packages). Reinstall any time with: krb apps restore <name|all>. Names verified against Windows 10 22H2 Pro 19045.3803 media.",
+  "remove": [
+    { "name": "Microsoft.549981C3F5F10", "title": "Cortana", "storeId": "9NFFX4SZZ23L" },
+    { "name": "Microsoft.BingWeather", "title": "MSN Weather", "storeId": "9WZDNCRFJ3Q2" },
+    { "name": "Microsoft.Getstarted", "title": "Tips", "storeId": "9WZDNCRDTBJJ" },
+    { "name": "Microsoft.Microsoft3DViewer", "title": "3D Viewer", "storeId": "9NBLGGH42THS" },
+    { "name": "Microsoft.MicrosoftOfficeHub", "title": "Office hub (now Microsoft 365 Copilot)", "storeId": "9WZDNCRD29V9" },
+    { "name": "Microsoft.MicrosoftSolitaireCollection", "title": "Solitaire Collection", "storeId": "9WZDNCRFHWD2" },
+    { "name": "Microsoft.MixedReality.Portal", "title": "Mixed Reality Portal", "storeId": "9NG1H8B3ZC7M" },
+    { "name": "Microsoft.MSPaint", "title": "Paint 3D", "storeId": "9NBLGGH5FV99", "note": "Deprecated by Microsoft. Classic Paint stays installed." },
+    { "name": "Microsoft.Office.OneNote", "title": "OneNote for Windows 10", "storeId": null, "note": "Retired by Microsoft in October 2025." },
+    { "name": "Microsoft.People", "title": "People", "storeId": "9NBLGGH10PG8" },
+    { "name": "Microsoft.SkypeApp", "title": "Skype", "storeId": null, "note": "Skype was retired in May 2025." },
+    { "name": "Microsoft.Wallet", "title": "Wallet", "storeId": null },
+    { "name": "microsoft.windowscommunicationsapps", "title": "Mail and Calendar", "storeId": null, "note": "Retired by Microsoft in December 2024. Use Outlook (new) from the Store." },
+    { "name": "Microsoft.WindowsFeedbackHub", "title": "Feedback Hub", "storeId": "9NBLGGH4R32N" },
+    { "name": "Microsoft.WindowsMaps", "title": "Windows Maps", "storeId": "9WZDNCRDTBVB", "note": "Deprecated by Microsoft." },
+    { "name": "Microsoft.YourPhone", "title": "Phone Link", "storeId": "9NMPJ99VJBWV" }
+  ]
+}
