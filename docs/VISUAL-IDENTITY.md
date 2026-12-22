@@ -1,19 +1,14 @@
-# KRB-W10-PE Visual Identity
+# Visual Identity — KRB-W10-PE
 
-## Primary logo — Liquid Glass Monogram
+The supplied square reference image is the authority for the primary identity. Match it directly:
+- Pure black square canvas.
+- One sculptural, continuous translucent glass ribbon monogram in cool silver / ice-blue.
+- The exact text `KRB-W10-PE` below the mark, in thin, widely tracked uppercase lettering.
+- No extra badge, gold cultural symbol, mountain, flag, tagline, decorative frame, or alternate monogram.
 
-The previous gold cultural-symbol logo is replaced by the supplied KRB liquid-glass ribbon direction: a continuous, sculptural translucent glass loop forming an abstract K-like monogram, on deep black/near-black.
+Master artwork:
+- `assets/branding/krb-logo.svg` — black square primary lockup.
+- `assets/branding/krb-mark-mono.svg` — standalone ribbon mark.
+- `assets/branding/krb-wordmark.svg` — horizontal lockup.
 
-- Primary lockup: `assets/branding/krb-logo.svg`
-- Standalone transparent mark: `assets/branding/krb-mark-mono.svg`
-- Horizontal wordmark: `assets/branding/krb-wordmark.svg`
-
-## Design rules
-
-- Keep the monogram silver/ice-blue glass with restrained highlights and depth.
-- Use pure black or deep charcoal for the main logo canvas.
-- Keep the wordmark exactly `KRB-W10-PE`, with generous tracking and no tagline in compact placements.
-- Do not add the previous gold swastika motif to the new primary logo.
-- Use the transparent monochrome mark for small UI placements where gradients are too expensive.
-- Prefer SVG source assets; raster exports should be generated from these masters at the required sizes.
-- Avoid animated SVG filters in the desktop shell. If a logo reveal is used in the installer, keep it short and provide a reduced-motion/static fallback.
+Keep the mark's flowing silhouette and glass tube treatment consistent across installer, boot branding, desktop, and Control Center. Do not replace it with a generic letter K or a different loop symbol. Raster outputs must be rendered from these masters.
