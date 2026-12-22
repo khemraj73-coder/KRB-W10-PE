@@ -1,1 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F0C163"/><stop offset="0.55" stop-color="#D69A35"/><stop offset="1" stop-color="#B87D22"/></linearGradient></defs><rect x="8.0" y="8.0" width="496" height="496" rx="109.12" fill="#17191D"/><rect x="30.319999999999993" y="30.319999999999993" width="451.36" height="451.36" rx="89.28" fill="none" stroke="#D69A35" stroke-opacity="0.45" stroke-width="5.952"/><path d="M256 132.0V380.0M132.0 256H380.0M256 132.0H380.0M380.0 256V380.0M256 380.0H132.0M132.0 256V132.0" fill="none" stroke="url(#gold)" stroke-width="35.711999999999996" stroke-linecap="round" stroke-linejoin="round"/><circle cx="194.0" cy="194.0" r="19.99872" fill="url(#gold)"/><circle cx="194.0" cy="318.0" r="19.99872" fill="url(#gold)"/><circle cx="318.0" cy="194.0" r="19.99872" fill="url(#gold)"/><circle cx="318.0" cy="318.0" r="19.99872" fill="url(#gold)"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title">
+<title id="title">KRB-W10-PE liquid glass logo</title>
+<defs><radialGradient id="bg" cx="50%" cy="42%" r="75%"><stop offset="0" stop-color="#101923"/><stop offset=".62" stop-color="#05080d"/><stop offset="1" stop-color="#000"/></radialGradient></defs>
+<rect width="1024" height="1024" fill="url(#bg)"/>
+<g transform="translate(256 190) scale(1)"><svg x="0" y="0" width="512" height="512" viewBox="0 0 512 512"><defs>
+ <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4fbff"/><stop offset=".18" stop-color="#8db6d6"/><stop offset=".36" stop-color="#eaf7ff"/><stop offset=".58" stop-color="#52718e"/><stop offset=".78" stop-color="#d8efff"/><stop offset="1" stop-color="#789ab8"/></linearGradient>
+ <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".98"/><stop offset=".45" stop-color="#b8dcf7" stop-opacity=".55"/><stop offset="1" stop-color="#4b7195" stop-opacity=".9"/></linearGradient>
+ <filter id="glow" x="-35%" y="-35%" width="170%" height="170%"><feGaussianBlur stdDeviation="8" result="b"/><feColorMatrix in="b" type="matrix" values="0 0 0 0 .35 0 0 0 0 .58 0 0 0 0 .82 0 0 0 .48 0"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter>
+ <path id="ribbon" d="M252 258 C218 232 177 203 166 159 C154 111 184 76 220 82 C259 88 272 132 258 176 C248 207 226 235 205 264 C175 305 153 353 177 386 C199 417 239 401 246 365 C253 330 243 294 258 270 C275 242 313 220 347 190 C383 159 410 123 390 94 C369 63 331 82 308 111 C282 145 266 203 252 258 C240 306 258 358 293 389 C322 414 364 405 379 376 C396 343 369 310 340 284 C309 256 278 244 252 258"/>
+</defs>
+<use href="#ribbon" fill="none" stroke="#1d2c3d" stroke-width="39" stroke-linecap="round" stroke-linejoin="round" opacity=".8" filter="url(#shadow)"/>
+<use href="#ribbon" fill="none" stroke="url(#glass)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)"/>
+<use href="#ribbon" fill="none" stroke="#10263b" stroke-opacity=".65" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+<use href="#ribbon" fill="none" stroke="url(#edge)" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+<use href="#ribbon" fill="none" stroke="#fff" stroke-opacity=".82" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" transform="translate(-2 -3)"/>
+</svg></g>
+<text x="512" y="822" text-anchor="middle" fill="#f4f7fb" font-family="Poppins, Inter, Arial, sans-serif" font-size="52" font-weight="400" letter-spacing="12">KRB-W10-PE</text>
+</svg>
