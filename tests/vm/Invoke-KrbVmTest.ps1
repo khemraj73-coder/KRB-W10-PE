@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-    Installs a KRB-W10-PE ISO in a Secure Boot Hyper-V VM by operating the real screens, then checks
-    the installed system.
+    Installs a KRB-W10-PE ISO in a Hyper-V VM (UEFI with Secure Boot, or BIOS) by operating the real
+    screens, then checks the installed system.
 .DESCRIPTION
     The VM has no network adapter and is deleted afterwards. The KRB installer and Windows Setup are
     operated with keystrokes, reading each screen with Tesseract OCR; when a key does not work, that
@@ -17,6 +17,7 @@ param(
     [Parameter(Mandatory)] [string] $ResultDirectory,
     [Parameter(Mandatory)] [string] $VmDirectory,
     [string] $Tesseract = "$env:ProgramFiles\Tesseract-OCR\tesseract.exe",
+    [ValidateSet('uefi', 'bios')] [string] $Firmware = 'uefi',
     [int] $MemoryGB = 4
 )
 
@@ -49,12 +50,19 @@ function Add-Check {
 }
 
 function New-TestVm {
-    New-VM -Name $vmName -Generation 2 -MemoryStartupBytes ($MemoryGB * 1GB) -NewVHDPath $vhd -NewVHDSizeBytes 64GB -Path $VmDirectory | Out-Null
+    $generation = 2
+    if ($Firmware -eq 'bios') { $generation = 1 }
+    New-VM -Name $vmName -Generation $generation -MemoryStartupBytes ($MemoryGB * 1GB) -NewVHDPath $vhd -NewVHDSizeBytes 64GB -Path $VmDirectory | Out-Null
     Set-VM -Name $vmName -StaticMemory -ProcessorCount ([Environment]::ProcessorCount) -CheckpointType Disabled
     Get-VMNetworkAdapter -VMName $vmName | Remove-VMNetworkAdapter
-    $dvd = Add-VMDvdDrive -VMName $vmName -Path $IsoPath -Passthru
-    Set-VMFirmware -VMName $vmName -EnableSecureBoot On -SecureBootTemplate MicrosoftWindows -FirstBootDevice $dvd
-    Write-KrbVmLog "VM: $MemoryGB GB memory, $([Environment]::ProcessorCount) processors, Secure Boot on, no network adapter."
+    if ($generation -eq 2) {
+        $dvd = Add-VMDvdDrive -VMName $vmName -Path $IsoPath -Passthru
+        Set-VMFirmware -VMName $vmName -EnableSecureBoot On -SecureBootTemplate MicrosoftWindows -FirstBootDevice $dvd
+    } else {
+        Get-VMDvdDrive -VMName $vmName | Set-VMDvdDrive -Path $IsoPath
+        Set-VMBios -VMName $vmName -StartupOrder @('CD', 'IDE', 'LegacyNetworkAdapter', 'Floppy')
+    }
+    Write-KrbVmLog "VM: $Firmware, $MemoryGB GB memory, $([Environment]::ProcessorCount) processors, no network adapter."
 }
 
 # Boots the DVD, answering "Press any key to boot from CD or DVD", until the KRB welcome page shows.
@@ -65,7 +73,7 @@ function Start-Installer {
         $seen = Wait-KrbVmScreen -Stage 'boot' -TimeoutMinutes 10 -Pattern ([ordered]@{
                 welcome = 'Repair this PC'
                 setup   = 'Language to install|Install now'
-                failed  = 'No operating system|boot failed|Boot Summary|Start PXE'
+                failed  = 'No operating system|boot failed|Boot Summary|Start PXE|Reboot and Select|operating system wasn'
             })
         if ($seen -eq 'welcome') { return }
         if ($seen -eq 'setup') { throw 'The KRB installer did not start: the standard Windows Setup screen is shown.' }
@@ -247,11 +255,17 @@ function Add-TestAccount {
     try {
         $partitions = @(Get-Partition -DiskNumber $disk.Number | Sort-Object Offset)
         $layout = @($partitions | ForEach-Object { '{0} {1} MB' -f $_.Type, [int]($_.Size / 1MB) }) -join ', '
-        $types = @($partitions | ForEach-Object { [string] $_.Type }) -join ','
         $sizes = @($partitions | ForEach-Object { [int]($_.Size / 1MB) })
-        Add-Check 'Disk layout: GPT with EFI 260 MB, MSR 16 MB, Windows, then recovery' (
-            $disk.PartitionStyle -eq 'GPT' -and $types -eq 'System,Reserved,Basic,Recovery' -and $sizes[0] -eq 260 -and $sizes[1] -eq 16 -and $sizes[3] -ge 1000) "$($disk.PartitionStyle): $layout"
-        $windows = $partitions | Where-Object { $_.Type -eq 'Basic' } | Sort-Object Size -Descending | Select-Object -First 1
+        if ($Firmware -eq 'uefi') {
+            $types = @($partitions | ForEach-Object { [string] $_.Type }) -join ','
+            Add-Check 'Disk layout: GPT with EFI 260 MB, MSR 16 MB, Windows, then recovery' (
+                $disk.PartitionStyle -eq 'GPT' -and $types -eq 'System,Reserved,Basic,Recovery' -and $sizes[0] -eq 260 -and $sizes[1] -eq 16 -and $sizes[3] -ge 1000) "$($disk.PartitionStyle): $layout"
+        } else {
+            Add-Check 'Disk layout: MBR with active System 500 MB, Windows, then recovery' (
+                $disk.PartitionStyle -eq 'MBR' -and $partitions.Count -eq 3 -and $sizes[0] -eq 500 -and $partitions[0].IsActive -and
+                $partitions[2].MbrType -eq 0x27 -and $sizes[2] -ge 1000) "$($disk.PartitionStyle): $layout"
+        }
+        $windows = $partitions | Sort-Object Size -Descending | Select-Object -First 1
         $root = Get-PartitionRoot $windows
         $answer = Join-Path $root 'Windows\Panther\unattend.xml'
         if (-not (Test-Path -LiteralPath $answer)) {
@@ -301,7 +315,8 @@ $collect = {
         Appx          = @(Get-AppxProvisionedPackage -Online | ForEach-Object { $_.DisplayName })
         Wallpaper     = [string] (Get-ItemProperty 'HKCU:\Control Panel\Desktop').WallPaper
         RestorePoints = @(Get-ComputerRestorePoint -ErrorAction SilentlyContinue | ForEach-Object { $_.Description })
-        SecureBoot    = [bool] (Confirm-SecureBootUEFI -ErrorAction SilentlyContinue)
+        SecureBoot    = [bool] $(try { Confirm-SecureBootUEFI } catch { $false })
+        Firmware      = [int] (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control').PEFirmwareType
         Tweaks        = $tweaks
     }
 }
@@ -353,17 +368,19 @@ function Test-InstalledSystem {
     foreach ($name in $facts.Logs.Keys) { Set-Content -LiteralPath (Join-Path $logDirectory $name) -Value $facts.Logs[$name] -Encoding UTF8 }
     Set-Content -LiteralPath (Join-Path $logDirectory 'krb-status.txt') -Value $facts.Status -Encoding UTF8
     Set-Content -LiteralPath (Join-Path $logDirectory 'krb-health.txt') -Value $facts.Health -Encoding UTF8
-    $facts | Select-Object Version, InstallInfo, HealthExit, Antivirus, Services, Firewall, Appx, Wallpaper, RestorePoints, SecureBoot, Tweaks |
+    $facts | Select-Object Version, InstallInfo, HealthExit, Antivirus, Services, Firewall, Appx, Wallpaper, RestorePoints, SecureBoot, Firmware, Tweaks |
         ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $ResultDirectory 'facts.json') -Encoding UTF8
 
     $log = { param($name) if ($facts.Logs.ContainsKey($name)) { $facts.Logs[$name] } else { '' } }
     Add-Check 'Windows 10 Pro 22H2 (19045) is installed' ($facts.Version -match '^19045\.\d+ Professional 22H2$') $facts.Version
-    Add-Check 'Secure Boot is on in the installed system' $facts.SecureBoot
+    if ($Firmware -eq 'uefi') { Add-Check 'Installed in UEFI mode with Secure Boot on' ($facts.Firmware -eq 2 -and $facts.SecureBoot) }
+    else { Add-Check 'Installed in BIOS mode' ($facts.Firmware -eq 1) }
     Add-Check 'KRB recorded the installation with the lite profile (4 GB VM)' ($facts.InstallInfo -match '"profile":\s*"lite"')
     Add-Check 'Setup-time settings applied without problems' ((& $log 'specialize.log') -match 'Specialize finished with 0 problem')
     Add-Check 'First sign-in system settings checked' ((& $log 'first-logon.log') -match 'System settings checked')
     Add-Check 'First restore point created' ((& $log 'first-logon.log') -match 'Restore point \d+ created') (@($facts.RestorePoints) -join '; ')
     Add-Check 'First sign-in look applied' ((& $log 'first-run.log') -match 'First sign-in settings applied')
+    Add-Check 'Installer log kept with the installation; installer had the keyboard' ((& $log 'installer.log') -match 'Installer has the keyboard: True')
     $errors = @(foreach ($name in $facts.Logs.Keys) { $facts.Logs[$name] -split "`r?`n" | Where-Object { $_ -match '\[ERROR\]' } | ForEach-Object { "$name $_" } })
     Add-Check 'No errors in the KRB logs' ($errors.Count -eq 0) (@($errors | Select-Object -First 5) -join ' | ')
     Add-Check 'krb health reports no failures' ($facts.HealthExit -eq 0) "exit $($facts.HealthExit)"
@@ -391,6 +408,29 @@ function Test-ControlCenter {
     Add-Check 'KRB Control Center opens from the Start menu' ($text -match 'Memory in use|Running for|system health')
 }
 
+# The 4 GB target: restart, leave the PC alone for five minutes, then measure as the guide says.
+function Measure-Idle {
+    Stop-VM -Name $vmName -Force   # a clean shutdown through the integration services
+    Start-VM -Name $vmName
+    $deadline = (Get-Date).AddMinutes(10)
+    do {
+        Start-Sleep -Seconds 20
+        try { if (Invoke-InVm { [bool] (Get-Process -Name explorer -ErrorAction SilentlyContinue) }) { break } }
+        catch { Write-KrbVmLog "PowerShell Direct not ready: $($_.Exception.Message)" }
+    } while ((Get-Date) -lt $deadline)
+    Start-Sleep -Seconds 300
+    $json = Invoke-InVm {
+        Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+        $folder = Join-Path $env:TEMP 'krb-measure'
+        & (Join-Path $env:ProgramFiles 'KRB\runtime\Measure-KrbPerformance.ps1') -Label vm-idle -OutputDirectory $folder *> $null
+        Get-Content -LiteralPath (Get-ChildItem -LiteralPath $folder -Filter *.json | Select-Object -Last 1).FullName -Raw
+    }
+    Set-Content -LiteralPath (Join-Path $ResultDirectory 'measurement.json') -Value $json -Encoding UTF8
+    Write-KrbVmLog "Idle after restart: $($json -replace '\s+', ' ')"
+    $null = Read-KrbVmScreen -SaveAs 'after-restart'
+    Add-Check 'The PC restarts to the desktop and can be measured' ([bool] ($json -match 'usedRamMB'))
+}
+
 # Setup and KRB logs from the VM disk, also after a failure. Never the answer file (it holds the test password).
 function Save-DiskLogs {
     if (-not (Test-Path -LiteralPath $vhd)) { return }
@@ -398,10 +438,10 @@ function Save-DiskLogs {
     New-Item -ItemType Directory -Force -Path $target | Out-Null
     $disk = Mount-VHD -Path $vhd -Passthru | Get-Disk
     try {
-        foreach ($partition in @(Get-Partition -DiskNumber $disk.Number -ErrorAction SilentlyContinue | Where-Object { $_.Type -eq 'Basic' })) {
+        foreach ($partition in @(Get-Partition -DiskNumber $disk.Number -ErrorAction SilentlyContinue | Where-Object { $_.Size -gt 10GB })) {
             $root = Get-PartitionRoot $partition
             foreach ($relative in 'Windows\Panther\setuperr.log', 'Windows\Panther\setupact.log', 'Windows\Panther\UnattendGC\setupact.log',
-                'ProgramData\KRB\logs\specialize.log', 'ProgramData\KRB\logs\first-logon.log', 'ProgramData\KRB\state\install.json',
+                'ProgramData\KRB\logs\installer.log', 'ProgramData\KRB\logs\specialize.log', 'ProgramData\KRB\logs\first-logon.log', 'ProgramData\KRB\state\install.json',
                 "Users\$user\AppData\Local\KRB\logs\first-run.log") {
                 $source = Join-Path $root $relative
                 if (Test-Path -LiteralPath $source) {
@@ -420,12 +460,13 @@ try {
     Add-Check 'Windows Setup finished from the KRB installer' $true
     Stop-AfterSetup
     Add-TestAccount
-    Get-VMDvdDrive -VMName $vmName | Remove-VMDvdDrive
+    Get-VMDvdDrive -VMName $vmName | Set-VMDvdDrive -Path $null
     Start-VM -Name $vmName
     Wait-Desktop
     Add-Check 'The desktop appears after first sign-in' $true
     Test-InstalledSystem
     Test-ControlCenter
+    Measure-Idle
 } catch {
     Add-Check 'The test ran to the end' $false $_.Exception.Message
     Write-KrbVmLog $_.ScriptStackTrace

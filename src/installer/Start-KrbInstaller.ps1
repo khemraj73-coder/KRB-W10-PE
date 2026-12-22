@@ -38,12 +38,13 @@ if (-not ('Krb.InstallerNative' -as [type])) {
 [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 [System.Runtime.InteropServices.DllImport("kernel32.dll")] public static extern System.IntPtr GetConsoleWindow();
 [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr hWnd, int nCmdShow);
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr hWnd);
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
 [System.Runtime.InteropServices.DllImport("gdi32.dll")] public static extern int AddFontResourceEx(string file, uint flags, System.IntPtr reserved);
 [System.Runtime.InteropServices.DllImport("gdi32.dll")] public static extern bool RemoveFontResourceEx(string file, uint flags, System.IntPtr reserved);
 '@
 }
 [void][Krb.InstallerNative]::SetProcessDPIAware()
-if (-not $Preview) { [void][Krb.InstallerNative]::ShowWindow([Krb.InstallerNative]::GetConsoleWindow(), 0) }
 [System.Windows.Forms.Application]::EnableVisualStyles()
 
 $logDir = Join-Path $env:TEMP 'KRB-Installer'
@@ -681,7 +682,7 @@ function Invoke-KrbSetup {
             $code = $script:SetupProcess.ExitCode
             Write-KrbLog "Windows Setup exited with $(Format-KrbExitCode $code) after $([int]((Get-Date) - $script:SetupStarted).TotalSeconds) s" 'STEP'
             $script:Form.Show()
-            $script:Form.Activate()
+            Set-KrbKeyboardFocus
             Invoke-Safely { & $script:SetupExit $code }
         })
     $script:SetupTimer.Start()
@@ -734,12 +735,29 @@ function Start-KrbInstallation {
 
     Invoke-KrbSetup -Arguments @("/unattend:$path", '/noreboot') -OnExit {
         param($code)
-        if ($code -eq 0) { $script:State.Progress.stepSetup = 'done'; Show-KrbPage 'done'; return }
+        if ($code -eq 0) { $script:State.Progress.stepSetup = 'done'; Copy-KrbInstallerLog; Show-KrbPage 'done'; return }
         $script:State.ExitCode = $code
         $logs = @("$env:SystemDrive\Windows\Panther\setuperr.log", "$env:SystemDrive\`$WINDOWS.~BT\Sources\Panther\setuperr.log", "$env:SystemDrive\Windows\Panther\setupact.log")
         foreach ($drive in @(Get-PSDrive -PSProvider FileSystem | ForEach-Object Root)) { $logs += (Join-Path $drive '$WINDOWS.~BT\Sources\Panther\setuperr.log') }
         $script:State.ErrorLines = @(Get-KrbSetupErrorSummary -Candidates $logs -Lines 12)
         Show-KrbPage 'fail'
+    }
+}
+
+# Windows PE is lost at restart: keep the installer's log with the new installation.
+function Copy-KrbInstallerLog {
+    foreach ($drive in [System.IO.DriveInfo]::GetDrives()) {
+        if (-not $drive.IsReady -or $drive.Name.TrimEnd('\') -eq $env:SystemDrive) { continue }
+        try {
+            # Only the installation made now has a new KRB answer file.
+            $answer = [System.IO.Path]::Combine($drive.Name, 'Windows\Panther\unattend.xml')
+            if (-not [System.IO.File]::Exists($answer) -or [System.IO.File]::GetLastWriteTime($answer) -lt $script:SetupStarted.AddMinutes(-5)) { continue }
+            if (-not [System.IO.File]::ReadAllText($answer).Contains('Invoke-KrbSpecialize')) { continue }
+            $folder = [System.IO.Path]::Combine($drive.Name, 'ProgramData\KRB\logs')
+            [void][System.IO.Directory]::CreateDirectory($folder)
+            Write-KrbLog "Saving the installer log to $folder"
+            [System.IO.File]::Copy((Get-KrbLogPath), [System.IO.Path]::Combine($folder, 'installer.log'), $true)
+        } catch { Write-KrbLog "Cannot save the installer log on $($drive.Name): $($_.Exception.Message)" 'WARN' }
     }
 }
 
@@ -764,6 +782,22 @@ function Save-KrbLogs {
 }
 
 # ------------------------------------------------------------------------------------------ window
+
+# In Windows PE the console that started the installer has the keyboard. Take it while the console is
+# still in front (Windows allows that), then hide the console; otherwise keys do nothing until a click.
+function Set-KrbKeyboardFocus {
+    $handle = $script:Form.Handle
+    [void][Krb.InstallerNative]::SetForegroundWindow($handle)
+    $script:Form.Activate()
+    [void][Krb.InstallerNative]::ShowWindow([Krb.InstallerNative]::GetConsoleWindow(), 0)
+    if ([Krb.InstallerNative]::GetForegroundWindow() -ne $handle) {
+        # Restoring a minimised window activates it.
+        [void][Krb.InstallerNative]::ShowWindow($handle, 6)
+        [void][Krb.InstallerNative]::ShowWindow($handle, 9)
+        [void][Krb.InstallerNative]::SetForegroundWindow($handle)
+    }
+    Write-KrbLog "Installer has the keyboard: $([Krb.InstallerNative]::GetForegroundWindow() -eq $handle)"
+}
 
 function Set-KrbSidebar {
     $script:Sidebar.Controls.Clear()
@@ -993,7 +1027,12 @@ try {
         return
     }
 
-    $script:Form.Add_Shown({ Invoke-Safely { Show-KrbPage 'welcome' } })
+    $script:Form.Add_Shown({
+            Invoke-Safely {
+                Show-KrbPage 'welcome'
+                if (-not $Preview) { Set-KrbKeyboardFocus }
+            }
+        })
     [System.Windows.Forms.Application]::Run($script:Form)
 } finally {
     Remove-KrbInstallerFont

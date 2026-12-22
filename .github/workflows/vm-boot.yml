@@ -21,7 +21,11 @@ concurrency:
 
 jobs:
   vm-boot:
-    name: Build the ISO and install it in a VM
+    name: Build the ISO and install it (${{ matrix.firmware }})
+    strategy:
+      fail-fast: false
+      matrix:
+        firmware: [uefi, bios]
     runs-on: windows-2022
     timeout-minutes: 240
     permissions:
@@ -79,13 +83,13 @@ jobs:
       - name: Install it in a virtual machine
         shell: powershell
         timeout-minutes: 180
-        run: ./tests/vm/Invoke-KrbVmTest.ps1 -IsoPath "$env:KRB_VM_WORK\out\KRB-test.iso" -ResultDirectory "$PWD\results\vm" -VmDirectory "$env:KRB_VM_WORK\vm"
+        run: ./tests/vm/Invoke-KrbVmTest.ps1 -IsoPath "$env:KRB_VM_WORK\out\KRB-test.iso" -ResultDirectory "$PWD\results\vm" -VmDirectory "$env:KRB_VM_WORK\vm" -Firmware ${{ matrix.firmware }}
 
       - name: Upload screenshots and logs
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: vm-boot-results
+          name: vm-boot-results-${{ matrix.firmware }}
           path: results
       # TEMPORARY: makes results readable through api.github.com while this is developed.
       - name: Publish results (temporary)
@@ -93,4 +97,4 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: ./tests/integration/Publish-ResultBlob.ps1 -Path results -Label vm-boot
+        run: ./tests/integration/Publish-ResultBlob.ps1 -Path results -Label vm-boot-${{ matrix.firmware }}
