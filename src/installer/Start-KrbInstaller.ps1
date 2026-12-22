@@ -180,6 +180,15 @@ function New-KrbButton {
             if ($this.BackColor.ToArgb() -eq (Get-KrbColor 'accent').ToArgb()) { $this.FlatAppearance.BorderColor = Get-KrbColor 'accent' }
             else { $this.FlatAppearance.BorderColor = Get-KrbColor 'calm' }
         })
+    if ($Primary) {
+        # A disabled primary button loses its fill, so it never looks ready to press.
+        $button.Add_EnabledChanged({
+                $role = 'surface'; $border = 'muted'
+                if ($this.Enabled) { $role = 'accent'; $border = 'accent' }
+                $this.BackColor = Get-KrbColor $role
+                $this.FlatAppearance.BorderColor = Get-KrbColor $border
+            })
+    }
     if ($OnClick) { $button.Add_Click($OnClick) }
     return $button
 }
