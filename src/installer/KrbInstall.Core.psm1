@@ -2,6 +2,9 @@
 # answer-file (unattend) generation. Used by the WinPE front end, the builder and the unit tests.
 
 Set-StrictMode -Version 2.0
+# Module functions do not inherit the caller's preference variables.
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 
 $common = Join-Path $PSScriptRoot 'KrbCommon.psm1'
 if (-not (Test-Path -LiteralPath $common)) { $common = Join-Path $PSScriptRoot '..\common\KrbCommon.psm1' }

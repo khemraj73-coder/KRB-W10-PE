@@ -228,7 +228,7 @@ function Invoke-Apps {
         $targets = @($apps | Where-Object { $_.name -eq $Argument2 -or $_.title -eq $Argument2 })
         if (-not $targets) { throw "Not an app removed by KRB: $Argument2" }
     }
-    foreach ($app in $targets) { Restore-KrbApp -App $app | Out-Null }
+    foreach ($app in $targets) { $null = Restore-KrbApp -App $app }
 }
 
 function Invoke-Script {

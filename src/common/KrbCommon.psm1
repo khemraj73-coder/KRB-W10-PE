@@ -2,6 +2,9 @@
 # Must stay compatible with Windows PowerShell 5.1 (including WinPE) and PowerShell 7.
 
 Set-StrictMode -Version 2.0
+# Module functions do not inherit the caller's preference variables.
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 
 $script:KrbLogPath = $null
 $script:KrbLogSink = $null

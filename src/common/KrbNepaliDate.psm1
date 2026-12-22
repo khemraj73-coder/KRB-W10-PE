@@ -2,6 +2,9 @@
 # The script is ASCII; all Nepali text comes from the UTF-8 data file.
 
 Set-StrictMode -Version 2.0
+# Module functions do not inherit the caller's preference variables.
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 
 # Returns Year, Month, Day and Weekday (0 = Sunday), or $null outside the table's range.
 function ConvertTo-KrbNepaliDate {

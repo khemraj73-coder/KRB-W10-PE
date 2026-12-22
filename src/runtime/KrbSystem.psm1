@@ -1,5 +1,8 @@
 # System-level helpers: install information, restore points, removed apps and default-profile layout.
 Set-StrictMode -Version 2.0
+# Module functions do not inherit the caller's preference variables.
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 
 $common = Join-Path $PSScriptRoot 'KrbCommon.psm1'
 if (-not (Test-Path -LiteralPath $common)) { $common = Join-Path $PSScriptRoot '..\common\KrbCommon.psm1' }
@@ -48,7 +51,7 @@ function Restore-KrbApp {
     }
     $winget = Get-Command winget.exe -ErrorAction SilentlyContinue
     if ($winget) {
-        & $winget.Source install --id $App.storeId --source msstore --accept-package-agreements --accept-source-agreements
+        & $winget.Source install --id $App.storeId --source msstore --accept-package-agreements --accept-source-agreements | Out-Host
         if ($LASTEXITCODE -eq 0) { Write-KrbLog "$($App.title) reinstalled." 'OK'; return $true }
         Write-KrbLog "winget could not install $($App.title) (exit $LASTEXITCODE); opening the Store page instead." 'WARN'
     }

@@ -136,7 +136,10 @@ try {
     $hash = Write-KrbChecksum -Path $OutputIso
 
     $commit = $null
-    if (Get-Command git -ErrorAction SilentlyContinue) { $commit = (& git -C $repo rev-parse HEAD 2>$null) }
+    # No stderr redirection: in Windows PowerShell 5.1 that would turn a git message into an error.
+    if ((Test-Path -LiteralPath (Join-Path $repo '.git')) -and (Get-Command git -ErrorAction SilentlyContinue)) {
+        try { $commit = (& git -C $repo rev-parse HEAD) } catch { Write-KrbLog "Commit not recorded: $($_.Exception.Message)" 'WARN' }
+    }
     Write-KrbJson -Path "$OutputIso.manifest.json" -InputObject ([ordered]@{
             product    = 'KRB-W10-PE'
             version    = $version

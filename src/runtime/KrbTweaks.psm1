@@ -5,6 +5,9 @@
 # are refused. Compatible with Windows PowerShell 5.1 and PowerShell 7.
 
 Set-StrictMode -Version 2.0
+# Module functions do not inherit the caller's preference variables.
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 
 $common = Join-Path $PSScriptRoot 'KrbCommon.psm1'
 if (-not (Test-Path -LiteralPath $common)) { $common = Join-Path $PSScriptRoot '..\common\KrbCommon.psm1' }
@@ -480,7 +483,7 @@ function Invoke-KrbOperation {
 function Invoke-KrbApply {
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)] [object[]] $Tweaks,
+        [Parameter(Mandatory)] [AllowEmptyCollection()] [object[]] $Tweaks,
         [Parameter(Mandatory)] $Catalog,
         [Parameter(Mandatory)] [ValidateSet('Machine', 'User')] [string] $Scope,
         $Root,
