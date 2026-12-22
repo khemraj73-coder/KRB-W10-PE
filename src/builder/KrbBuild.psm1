@@ -3,6 +3,9 @@
 # Requires Windows, administrator rights, DISM and the Windows ADK 2004 with the WinPE add-on.
 
 Set-StrictMode -Version 2.0
+# Module functions do not inherit the caller's preference variables.
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 
 $script:RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Import-Module (Join-Path $script:RepoRoot 'src\common\KrbCommon.psm1') -DisableNameChecking
@@ -244,9 +247,8 @@ function Copy-KrbPayload {
     foreach ($dir in 'wallpapers', 'icons', 'sounds', 'branding', 'fonts') {
         Copy-Item -LiteralPath (Join-Path $repo "assets\$dir") -Destination (Join-Path $Destination 'assets') -Recurse -Force
     }
-    foreach ($doc in 'USER-GUIDE.md', 'USER-GUIDE.ne.md', 'KNOWN-ISSUES.md', 'RELEASE-NOTES.md') {
-        $path = Join-Path $repo "docs\$doc"
-        if (Test-Path -LiteralPath $path) { Copy-Item -LiteralPath $path -Destination (Join-Path $Destination 'docs') -Force }
+    foreach ($doc in 'USER-GUIDE.md', 'USER-GUIDE.ne.md', 'KNOWN-ISSUES.md', 'RELEASE-NOTES.md', 'THIRD-PARTY-NOTICES.md') {
+        Copy-Item -LiteralPath (Join-Path $repo "docs\$doc") -Destination (Join-Path $Destination 'docs') -Force
     }
     Convert-KrbImageToBmp -Source (Join-Path $repo 'assets\branding\krb-logo-256.png') -Destination (Join-Path $Destination 'assets\branding\oemlogo.bmp') -Width 120 -Height 120
     Write-KrbJson -Path (Join-Path $Destination 'version.json') -InputObject ([ordered]@{ version = $Version })
@@ -324,18 +326,24 @@ function Get-KrbSetupImageIndex {
     return [int] $setup.ImageIndex
 }
 
+# The KRB installer files inside Windows PE (X:\krb).
+function Copy-KrbWinPePayload {
+    param([string] $Destination)
+    $repo = $script:RepoRoot
+    foreach ($dir in 'installer', 'config', 'assets\branding', 'assets\fonts') { New-Item -ItemType Directory -Force -Path (Join-Path $Destination $dir) | Out-Null }
+    foreach ($file in 'Start-KrbInstaller.ps1', 'KrbInstall.Core.psm1', 'start-installer.cmd') {
+        Copy-Item -LiteralPath (Join-Path $repo "src\installer\$file") -Destination (Join-Path $Destination 'installer') -Force
+    }
+    Copy-Item -LiteralPath (Join-Path $repo 'src\common\KrbCommon.psm1') -Destination (Join-Path $Destination 'installer') -Force
+    foreach ($file in 'profile.json', 'strings.json') { Copy-Item -LiteralPath (Join-Path $repo "config\$file") -Destination (Join-Path $Destination 'config') -Force }
+    Copy-Item -LiteralPath (Join-Path $repo 'assets\branding\krb-logo-256.png') -Destination (Join-Path $Destination 'assets\branding') -Force
+    Copy-Item -Path (Join-Path $repo 'assets\fonts\*') -Destination (Join-Path $Destination 'assets\fonts') -Recurse -Force
+}
+
 function Add-KrbWinPeFiles {
     param([string] $MountDirectory, [string] $Workspace)
     $repo = $script:RepoRoot
-    $krb = Join-Path $MountDirectory 'krb'
-    foreach ($dir in 'installer', 'config', 'assets\branding', 'assets\fonts') { New-Item -ItemType Directory -Force -Path (Join-Path $krb $dir) | Out-Null }
-    foreach ($file in 'Start-KrbInstaller.ps1', 'KrbInstall.Core.psm1', 'start-installer.cmd') {
-        Copy-Item -LiteralPath (Join-Path $repo "src\installer\$file") -Destination (Join-Path $krb 'installer') -Force
-    }
-    Copy-Item -LiteralPath (Join-Path $repo 'src\common\KrbCommon.psm1') -Destination (Join-Path $krb 'installer') -Force
-    foreach ($file in 'profile.json', 'strings.json') { Copy-Item -LiteralPath (Join-Path $repo "config\$file") -Destination (Join-Path $krb 'config') -Force }
-    Copy-Item -LiteralPath (Join-Path $repo 'assets\branding\krb-logo-256.png') -Destination (Join-Path $krb 'assets\branding') -Force
-    Copy-Item -Path (Join-Path $repo 'assets\fonts\*') -Destination (Join-Path $krb 'assets\fonts') -Recurse -Force
+    Copy-KrbWinPePayload -Destination (Join-Path $MountDirectory 'krb')
     Copy-Item -LiteralPath (Join-Path $repo 'src\installer\winpeshl.ini') -Destination (Join-Path $MountDirectory 'Windows\System32\winpeshl.ini') -Force
     Install-KrbOfflineFonts -MountDirectory $MountDirectory -FontDirectory (Join-Path $repo 'assets\fonts')
 
@@ -418,5 +426,5 @@ function Write-KrbChecksum {
 
 Export-ModuleMember -Function Get-KrbRepoRoot, Get-KrbAdk, Test-KrbAdkWinPeVersion, Initialize-KrbWorkDirectory, Clear-KrbStaleState,
     Mount-KrbSource, Dismount-KrbSource, Get-KrbSourceLayout, Get-KrbImageList, Select-KrbImage, Copy-KrbMedia,
-    Get-KrbOfflineVersion, Install-KrbOfflineFonts, Convert-KrbImageToBmp, Copy-KrbPayload, Update-KrbInstallImage,
+    Get-KrbOfflineVersion, Install-KrbOfflineFonts, Convert-KrbImageToBmp, Copy-KrbPayload, Copy-KrbWinPePayload, Update-KrbInstallImage,
     Update-KrbBootImage, Add-KrbMediaFiles, New-KrbIsoFile, Write-KrbChecksum
