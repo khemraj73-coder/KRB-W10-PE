@@ -387,10 +387,16 @@ function Set-KrbLockScreen {
     $methods = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 }
     $asOperation = $methods | Where-Object { $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' } | Select-Object -First 1
     $asAction = $methods | Where-Object { $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncAction' } | Select-Object -First 1
-    $fileTask = $asOperation.MakeGenericMethod([Windows.Storage.StorageFile]).Invoke($null, @([Windows.Storage.StorageFile]::GetFileFromPathAsync($Path)))
-    if (-not $fileTask.Wait(15000)) { throw 'Timed out opening the lock screen image.' }
-    $setTask = $asAction.Invoke($null, @([Windows.System.UserProfile.LockScreen]::SetImageFileAsync($fileTask.Result)))
-    if (-not $setTask.Wait(15000)) { throw 'Timed out setting the lock screen image.' }
+    # These calls sometimes stall on first use; setting the same image again is harmless.
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        $fileTask = $asOperation.MakeGenericMethod([Windows.Storage.StorageFile]).Invoke($null, @([Windows.Storage.StorageFile]::GetFileFromPathAsync($Path)))
+        if ($fileTask.Wait(20000)) {
+            $setTask = $asAction.Invoke($null, @([Windows.System.UserProfile.LockScreen]::SetImageFileAsync($fileTask.Result)))
+            if ($setTask.Wait(20000)) { return }
+        }
+        Write-KrbLog "The lock screen did not respond (attempt $attempt of 3)." 'WARN'
+    }
+    throw 'Timed out setting the lock screen image.'
 }
 
 # --------------------------------------------------------------------------------------------- journal
