@@ -107,12 +107,12 @@ function T {
 }
 
 function Get-KrbColor {
-    param([ValidateSet('background', 'surface', 'text', 'muted', 'accent', 'calm', 'danger', 'success', 'onAccent', 'side')] [string] $Role)
+    param([ValidateSet('background', 'surface', 'text', 'muted', 'accent', 'calm', 'danger', 'success', 'onAccent', 'side', 'disabled')] [string] $Role)
     if ($script:State.Contrast) {
-        $hex = @{ background = '#000000'; surface = '#000000'; text = '#FFFFFF'; muted = '#FFFFFF'; accent = '#FFD400'; calm = '#8EE7FF'; danger = '#FF8A80'; success = '#7CFC9A'; onAccent = '#000000'; side = '#000000' }[$Role]
+        $hex = @{ background = '#000000'; surface = '#000000'; text = '#FFFFFF'; muted = '#FFFFFF'; accent = '#FFD400'; calm = '#8EE7FF'; danger = '#FF8A80'; success = '#7CFC9A'; onAccent = '#000000'; side = '#000000'; disabled = '#A6A6A6' }[$Role]
     } else {
         $p = $script:Palette
-        $hex = @{ background = $p.background; surface = $p.surface; text = $p.ivory; muted = '#B8B4AA'; accent = $p.saffron; calm = $p.accent; danger = '#FF8A7A'; success = '#8FD3A2'; onAccent = $p.background; side = '#111316' }[$Role]
+        $hex = @{ background = $p.background; surface = $p.surface; text = $p.ivory; muted = '#B8B4AA'; accent = $p.saffron; calm = $p.accent; danger = '#FF8A7A'; success = '#8FD3A2'; onAccent = $p.background; side = '#111316'; disabled = '#9A978F' }[$Role]
     }
     return [System.Drawing.ColorTranslator]::FromHtml($hex)
 }
@@ -183,10 +183,20 @@ function New-KrbButton {
     if ($Primary) {
         # A disabled primary button loses its fill, so it never looks ready to press.
         $button.Add_EnabledChanged({
-                $role = 'surface'; $border = 'muted'
+                $role = 'surface'; $border = 'disabled'
                 if ($this.Enabled) { $role = 'accent'; $border = 'accent' }
                 $this.BackColor = Get-KrbColor $role
                 $this.FlatAppearance.BorderColor = Get-KrbColor $border
+            })
+        # Windows draws disabled text too dark to read on these colours.
+        $button.Add_Paint({
+                if ($this.Enabled) { return }
+                $inner = New-Object System.Drawing.Rectangle(2, 2, ($this.Width - 4), ($this.Height - 4))
+                $brush = New-Object System.Drawing.SolidBrush($this.BackColor)
+                $_.Graphics.FillRectangle($brush, $inner)
+                $brush.Dispose()
+                $flags = [System.Windows.Forms.TextFormatFlags]'HorizontalCenter, VerticalCenter, HidePrefix'
+                [System.Windows.Forms.TextRenderer]::DrawText($_.Graphics, $this.Text, $this.Font, $inner, (Get-KrbColor 'disabled'), $flags)
             })
     }
     if ($OnClick) { $button.Add_Click($OnClick) }
