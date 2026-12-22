@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
     Installs a KRB-W10-PE ISO in a Hyper-V VM (UEFI with Secure Boot, or BIOS) by operating the real
-    screens, then checks the installed system, its rollback and Windows recovery.
+    screens, then checks the installed system, its network and updates, rollback and Windows recovery.
 .DESCRIPTION
-    The VM has no network adapter and is deleted afterwards. The KRB installer and Windows Setup are
+    The VM has no network adapter, except for the network check, and is deleted afterwards. The KRB installer and Windows Setup are
     operated with keystrokes, reading each screen with Tesseract OCR; when a key does not work, that
     is recorded as a failure and the mouse is used so the rest is still tested. To get past Microsoft's
     account screens, a test-only local account with automatic sign-in is added to the answer file that
@@ -320,6 +320,8 @@ $collect = {
     $installInfo = ''
     if (Test-Path -LiteralPath $install) { $installInfo = [string] (Get-Content -LiteralPath $install -Raw) }
     $defender = Get-MpComputerStatus -ErrorAction SilentlyContinue
+    # Services KRB promises to leave alone (audio, network, Bluetooth, printing, updates and more).
+    $protected = (Get-Content -LiteralPath "$env:ProgramFiles\KRB\config\protected.json" -Raw | ConvertFrom-Json).services
     $tweaks = @()
     try {
         Import-Module "$env:ProgramFiles\KRB\runtime\KrbCommon.psm1", "$env:ProgramFiles\KRB\runtime\KrbTweaks.psm1" -DisableNameChecking
@@ -336,6 +338,10 @@ $collect = {
         HealthExit    = $healthExit
         Logs          = $logs
         Antivirus     = [bool] ($defender -and $defender.AntivirusEnabled -and $defender.RealTimeProtectionEnabled)
+        Disabled      = @(Get-Service -Name $protected -ErrorAction SilentlyContinue | Where-Object { $_.StartType -eq 'Disabled' } | ForEach-Object { $_.Name })
+        DeviceErrors  = @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Error' -or $_.Status -eq 'Degraded' } |
+                ForEach-Object { '{0}: {1} ({2})' -f $_.Class, $_.FriendlyName, $_.Status })
+        Audio         = @(Get-Service -Name Audiosrv, AudioEndpointBuilder | ForEach-Object { '{0}={1}' -f $_.Name, $_.Status })
         Services      = @(Get-Service -Name WinDefend, wuauserv, mpssvc -ErrorAction SilentlyContinue | ForEach-Object { '{0}={1},{2}' -f $_.Name, $_.Status, $_.StartType })
         Firewall      = @(Get-NetFirewallProfile | ForEach-Object { '{0}={1}' -f $_.Name, $_.Enabled })
         Appx          = @(Get-AppxProvisionedPackage -Online | ForEach-Object { $_.DisplayName })
@@ -395,7 +401,7 @@ function Test-InstalledSystem {
     foreach ($name in $facts.Logs.Keys) { Set-Content -LiteralPath (Join-Path $logDirectory $name) -Value $facts.Logs[$name] -Encoding UTF8 }
     Set-Content -LiteralPath (Join-Path $logDirectory 'krb-status.txt') -Value $facts.Status -Encoding UTF8
     Set-Content -LiteralPath (Join-Path $logDirectory 'krb-health.txt') -Value $facts.Health -Encoding UTF8
-    $facts | Select-Object Version, InstallInfo, HealthExit, Antivirus, Services, Firewall, Appx, Wallpaper, RestorePoints, SecureBoot, BootLoader, TimeZone, Tweaks |
+    $facts | Select-Object Version, InstallInfo, HealthExit, Antivirus, Disabled, DeviceErrors, Audio, Services, Firewall, Appx, Wallpaper, RestorePoints, SecureBoot, BootLoader, TimeZone, Tweaks |
         ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $ResultDirectory 'facts.json') -Encoding UTF8
 
     $log = { param($name) if ($facts.Logs.ContainsKey($name)) { $facts.Logs[$name] } else { '' } }
@@ -413,6 +419,9 @@ function Test-InstalledSystem {
     Add-Check 'No errors in the KRB logs' ($errors.Count -eq 0) (@($errors | Select-Object -First 5) -join ' | ')
     Add-Check 'krb health reports no failures' ($facts.HealthExit -eq 0) "exit $($facts.HealthExit)"
     Add-Check 'Microsoft Defender antivirus and real-time protection are on' $facts.Antivirus
+    Add-Check 'No service that KRB promises to keep is disabled' (@($facts.Disabled).Count -eq 0) (@($facts.Disabled) -join ', ')
+    Add-Check 'Every device has a working driver' (@($facts.DeviceErrors).Count -eq 0) (@($facts.DeviceErrors) -join ' | ')
+    Add-Check 'Windows Audio is running' (@(@($facts.Audio) -match '=Running$').Count -eq 2) (@($facts.Audio) -join ', ')
     Add-Check 'Windows Update is not disabled' (-not (@($facts.Services) -match '^wuauserv=.*,Disabled$')) (@($facts.Services) -join '; ')
     Add-Check 'Windows Firewall is on for every profile' (@(@($facts.Firewall) -match '=True$').Count -eq @($facts.Firewall).Count) (@($facts.Firewall) -join '; ')
     $left = @($facts.Appx | Where-Object { $removedApps -contains $_ })
@@ -470,6 +479,48 @@ function Measure-Idle {
     Add-Check 'Memory is measured five minutes after a restart' ([bool] ($json -match 'usedRamMB'))
 }
 
+# The VM has no network. For this check only, it gets one through a NAT switch on the host, to see
+# that the internet and Windows Update still work after KRB's changes. Generation 1 VMs cannot take a
+# network adapter while running, so the BIOS test skips it.
+function Test-Network {
+    $switch = 'krb-nat'
+    try {
+        New-VMSwitch -Name $switch -SwitchType Internal | Out-Null
+        New-NetIPAddress -InterfaceAlias "vEthernet ($switch)" -IPAddress 192.168.250.1 -PrefixLength 24 | Out-Null
+        if (Get-NetNat -ErrorAction SilentlyContinue) { Get-NetNat | Remove-NetNat -Confirm:$false }
+        New-NetNat -Name $switch -InternalIPInterfaceAddressPrefix 192.168.250.0/24 | Out-Null
+        $dns = @(Get-DnsClientServerAddress -AddressFamily IPv4 | ForEach-Object { $_.ServerAddresses } | Where-Object { $_ -ne '127.0.0.1' } | Select-Object -First 1) + '8.8.8.8'
+        Add-VMNetworkAdapter -VMName $vmName -SwitchName $switch
+        $online = Invoke-InVm -ArgumentList (, $dns) -ScriptBlock {
+            param($dns)
+            $deadline = (Get-Date).AddMinutes(2)
+            do { Start-Sleep -Seconds 3; $adapter = @(Get-NetAdapter | Where-Object Status -eq 'Up')[0] } while (-not $adapter -and (Get-Date) -lt $deadline)
+            if (-not $adapter) { return 'no network adapter' }
+            New-NetIPAddress -InterfaceIndex $adapter.ifIndex -IPAddress 192.168.250.10 -PrefixLength 24 -DefaultGateway 192.168.250.1 | Out-Null
+            Set-DnsClientServerAddress -InterfaceIndex $adapter.ifIndex -ServerAddresses $dns
+            foreach ($attempt in 1..6) {
+                try { return (Invoke-WebRequest -UseBasicParsing -Uri 'http://www.msftconnecttest.com/connecttest.txt' -TimeoutSec 30).Content }
+                catch { $failure = $_.Exception.Message; Start-Sleep -Seconds 10 }
+            }
+            return $failure
+        }
+        Add-Check 'The network connects to the internet' ($online -eq 'Microsoft Connect Test') $online
+        $updates = Invoke-InVm {
+            $job = Start-Job {
+                $result = (New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher().Search("IsInstalled=0 and Type='Software'")
+                '{0};{1};{2}' -f [int] $result.ResultCode, $result.Updates.Count, (@($result.Updates | Select-Object -First 3 | ForEach-Object { $_.Title }) -join ' / ')
+            }
+            if (-not (Wait-Job $job -Timeout 1200)) { return 'timeout after 20 minutes' }
+            try { return Receive-Job $job -ErrorAction Stop } catch { return $_.Exception.Message }
+        }
+        Add-Check 'Windows Update searches for updates' ($updates -match '^[23];') $updates   # 2: succeeded, 3: with errors
+    } finally {
+        Get-VMNetworkAdapter -VMName $vmName -ErrorAction SilentlyContinue | Remove-VMNetworkAdapter -ErrorAction SilentlyContinue
+        Get-NetNat -Name $switch -ErrorAction SilentlyContinue | Remove-NetNat -Confirm:$false
+        Remove-VMSwitch -Name $switch -Force -ErrorAction SilentlyContinue
+    }
+}
+
 # Compares every original value in KRB's records with the system (runs in the VM).
 $compareRollback = {
     param($journals, [string] $Runtime = "$env:ProgramFiles\KRB\runtime")
@@ -489,6 +540,9 @@ $compareRollback = {
     }
     $mismatches = New-Object System.Collections.ArrayList
     $skipped = New-Object System.Collections.ArrayList
+    $defaults = New-Object System.Collections.ArrayList
+    # When these are removed, Windows writes them back with its default blue accent (#0078D7).
+    $windowsColours = @{ AccentColor = -2656256; ColorizationColor = -1006602025; ColorizationAfterglow = -1006602025; ColorPrevalence = 0 }
     $checked = 0
     foreach ($scope in @($journals.Keys)) {
         $entries = ($journals[$scope] | ConvertFrom-Json).entries
@@ -505,7 +559,13 @@ $compareRollback = {
                             if ($state.Kind -eq 'Binary' -or $state.Kind -eq 'None') { $data = @($data | ForEach-Object { ([byte] $_).ToString('X2') }) -join '' }
                             $ok = $state.Exists -and $state.Kind -eq $record.kind -and
                                 (ConvertTo-Json -InputObject $data -Compress) -eq (ConvertTo-Json -InputObject $record.value -Compress)
-                        } else { $ok = -not $state.Exists }
+                        } else {
+                            $ok = -not $state.Exists
+                            if (-not $ok -and $record.key -eq 'Software\Microsoft\Windows\DWM' -and $windowsColours.ContainsKey([string] $record.name)) {
+                                $ok = $state.Data -eq $windowsColours[[string] $record.name]
+                                if ($ok) { [void] $defaults.Add($record.name) }
+                            }
+                        }
                         $now = "exists=$($state.Exists) data=$($state.Data)"
                     }
                     'service' {
@@ -536,7 +596,7 @@ $compareRollback = {
             $journal = Read-KrbJournal $file
             if ($journal.Count) { "$(Split-Path -Leaf $file): $(@($journal.Keys) -join ', ')" }
         })
-    [pscustomobject]@{ Checked = $checked; Mismatches = @($mismatches); Skipped = @($skipped); Left = $left }
+    [pscustomobject]@{ Checked = $checked; Mismatches = @($mismatches); Skipped = @($skipped); WindowsDefaults = @($defaults); Left = $left }
 }
 
 # 'krb rollback' the way a person runs it: the Run box, then the administrator question. Then every
@@ -567,7 +627,7 @@ function Test-Rollback {
 
     $result = Invoke-InVm -ScriptBlock $compareRollback -ArgumentList $journals
     Set-Content -LiteralPath (Join-Path $ResultDirectory 'rollback.json') -Encoding UTF8 -Value (
-        $result | Select-Object Checked, Mismatches, Skipped, Left | ConvertTo-Json -Depth 4)
+        $result | Select-Object Checked, Mismatches, Skipped, WindowsDefaults, Left | ConvertTo-Json -Depth 4)
     Add-Check "'krb rollback' restores every original value" (@($result.Mismatches).Count -eq 0 -and $result.Checked -gt 30) (
         "$($result.Checked) checked; $(@($result.Mismatches | Select-Object -First 8) -join ' | ')")
     Add-Check "'krb rollback' empties its records" (@($result.Left).Count -eq 0) (@($result.Left) -join ' | ')
@@ -634,6 +694,8 @@ function New-StockIso {
     $oscdimg = "${env:ProgramFiles(x86)}\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe"
     if (-not (Test-Path -LiteralPath $oscdimg)) { throw 'oscdimg.exe (Windows ADK) is missing.' }
     (New-StockAnswerFile).Save((Join-Path $MediaDirectory 'autounattend.xml'))
+    # As on KRB media, name the edition: without it Setup asks for a product key, and stops.
+    Set-Content -LiteralPath (Join-Path $MediaDirectory 'sources\ei.cfg') -Value "[EditionID]`r`nProfessional`r`n[Channel]`r`nRetail`r`n[VL]`r`n0" -Encoding ASCII
     Import-Module (Join-Path $repo 'src\common\KrbCommon.psm1') -DisableNameChecking
     $iso = Join-Path $VmDirectory 'stock.iso'
     Invoke-KrbNative -FilePath $oscdimg -WorkingDirectory $MediaDirectory -Quiet -ArgumentList @(
@@ -713,6 +775,7 @@ try {
         Test-InstalledSystem
         Test-ControlCenter
         Invoke-Test 'Memory is measured five minutes after a restart' { Measure-Idle }
+        if ($Firmware -eq 'uefi') { Invoke-Test 'The network and Windows Update work' { Test-Network } }
         Invoke-Test "'krb rollback' restores every original value" { Test-Rollback }
         Invoke-Test 'Windows recovery starts from the disk' { Test-Recovery }
         Invoke-Test '"Repair this PC" on the installer opens Windows recovery' { Test-RepairButton }
