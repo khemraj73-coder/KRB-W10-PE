@@ -1,0 +1,96 @@
+name: VM boot test
+
+# Builds a test ISO on a temporary runner from Microsoft's public Windows 10 download, installs it in
+# a Hyper-V virtual machine and checks the installed system. Windows files are never uploaded or
+# cached; only screenshots, logs and check results leave the runner.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["arena/**"]
+    paths:
+      - .github/workflows/vm-boot.yml
+      - tests/vm/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vm-boot-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vm-boot:
+    name: Build the ISO and install it in a VM
+    runs-on: windows-2022
+    timeout-minutes: 240
+    permissions:
+      contents: write # TEMPORARY, for "Publish results (temporary)"
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Prepare
+        shell: pwsh
+        run: |
+          $drives = Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Root -match '^[A-Z]:\\$' -and $_.Free }
+          $drives | ForEach-Object { '{0} {1:N0} GB free' -f $_.Root, ($_.Free / 1GB) }
+          $drive = $drives | Sort-Object Free -Descending | Select-Object -First 1
+          "KRB_VM_WORK=$($drive.Root)krb-vm" >> $env:GITHUB_ENV
+          "Processors: $env:NUMBER_OF_PROCESSORS; memory: $([math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)) GB"
+          choco install tesseract --no-progress --yes
+          if ($LASTEXITCODE -ne 0) { throw "choco exit $LASTEXITCODE" }
+
+      - name: Check the test tools
+        shell: powershell
+        run: ./tests/vm/Test-KrbVmTools.ps1 -ResultDirectory "$PWD\results\check"
+
+      - name: Get Windows 10 media from Microsoft
+        shell: powershell
+        run: ./tests/vm/Get-KrbTestMedia.ps1 -MediaDirectory "$env:KRB_VM_WORK\media" -WorkDirectory "$env:KRB_VM_WORK\download"
+
+      - name: Install the Windows ADK 2004 and WinPE add-on
+        shell: powershell
+        run: |
+          $config = Get-Content -Raw config\build.json | ConvertFrom-Json
+          $packages = @(
+            @{ Url = $config.adk.adkUrl; File = 'adksetup.exe'; Feature = 'OptionId.DeploymentTools' },
+            @{ Url = $config.adk.winpeAddonUrl; File = 'adkwinpesetup.exe'; Feature = 'OptionId.WindowsPreinstallationEnvironment' }
+          )
+          foreach ($package in $packages) {
+            $path = Join-Path $env:RUNNER_TEMP $package.File
+            & "$env:SystemRoot\System32\curl.exe" -sSL --fail --retry 3 -o $path $package.Url
+            if ($LASTEXITCODE -ne 0) { throw "Download failed: $($package.Url)" }
+            $process = Start-Process -FilePath $path -ArgumentList "/quiet /norestart /ceip off /features $($package.Feature)" -Wait -PassThru
+            if ($process.ExitCode -ne 0) { throw "$($package.File) exit code $($process.ExitCode)" }
+          }
+
+      - name: Build the ISO
+        shell: powershell
+        run: |
+          try {
+            ./scripts/Build-ISO.ps1 -IsoPath "$env:KRB_VM_WORK\media" -Yes -Compression fast -WorkDirectory "$env:KRB_VM_WORK\work" -OutputIso "$env:KRB_VM_WORK\out\KRB-test.iso"
+          } finally {
+            New-Item -ItemType Directory -Force results\build | Out-Null
+            Get-ChildItem "$env:KRB_VM_WORK\out" -Recurse -File -Include *.log, *.json, *.sha256 -ErrorAction SilentlyContinue |
+              Where-Object { $_.Length -lt 5MB } | Copy-Item -Destination results\build
+          }
+          Remove-Item -Recurse -Force "$env:KRB_VM_WORK\media"
+
+      - name: Install it in a virtual machine
+        shell: powershell
+        timeout-minutes: 180
+        run: ./tests/vm/Invoke-KrbVmTest.ps1 -IsoPath "$env:KRB_VM_WORK\out\KRB-test.iso" -ResultDirectory "$PWD\results\vm" -VmDirectory "$env:KRB_VM_WORK\vm"
+
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: vm-boot-results
+          path: results
+      # TEMPORARY: makes results readable through api.github.com while this is developed.
+      - name: Publish results (temporary)
+        if: always() && startsWith(github.ref, 'refs/heads/arena/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./tests/integration/Publish-ResultBlob.ps1 -Path results -Label vm-boot

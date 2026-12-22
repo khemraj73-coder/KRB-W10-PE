@@ -7,7 +7,18 @@ The repository contains only original code and artwork, the Poppins fonts and ca
 THIRD-PARTY-NOTICES.md). `scripts/Build-ISO.ps1` runs on the owner's PC, needs administrator
 rights, DISM and the Windows ADK 2004 (10.0.19041, matching the 22H2 media) with the WinPE add-on,
 and never modifies the source media. `config/profile.json` sets `buildOnGithubActions: false`:
-CI only runs checks and tests, and never stores Windows files.
+releases are never built on GitHub, and Windows files are never stored there. The one exception to
+building in CI is the VM boot test below.
+
+## VM boot test on CI
+
+Approved by the owner on 2026-12-22. The "VM boot test" workflow checks what unit and integration
+tests cannot: on a temporary runner it downloads Windows 10 22H2 from Microsoft (the files the Media
+Creation Tool uses), builds a test ISO, installs it in a Secure Boot Hyper-V VM without network and
+checks the installed system. Windows files are never uploaded, cached or committed; only
+screenshots, logs and check results leave the runner, which is discarded after the job. To get past
+Microsoft's account screens, the test adds a local account to the answer file on the VM's disk; the
+product's own answer file is unchanged.
 
 ## Installer: a front end, then Microsoft's Setup
 
