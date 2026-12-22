@@ -11,10 +11,11 @@ function Section($name, [scriptblock]$body) {
 }
 
 Section 'catalog' {
-    New-Item -ItemType Directory -Force D:\catalog | Out-Null
-    curl.exe -sSL -o D:\catalog\outer.cab 'https://go.microsoft.com/fwlink/?LinkId=841361'
-    expand.exe D:\catalog\outer.cab -F:* D:\catalog | Out-Null
-    $f = Get-ChildItem D:\catalog -File | Where-Object Name -ne 'outer.cab' | Select-Object -First 1
+    New-Item -ItemType Directory -Force D:\catalog\x | Out-Null
+    curl.exe -sSL -o D:\catalog\download.cab 'https://go.microsoft.com/fwlink/?LinkId=841361'
+    Say ((expand.exe D:\catalog\download.cab -F:* D:\catalog\x) -join ' | ')
+    $f = Get-ChildItem D:\catalog\x -File -Recurse -Force | Select-Object -First 1
+    if (-not $f) { throw 'expand produced no file' }
     $head = -join [char[]]([IO.File]::ReadAllBytes($f.FullName)[0..59])
     Say "inner $($f.Name) $($f.Length) head=$head"
     [xml]$x = Get-Content -LiteralPath $f.FullName -Raw
