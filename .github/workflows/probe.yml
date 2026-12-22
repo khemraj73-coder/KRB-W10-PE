@@ -10,9 +10,9 @@ permissions:
 jobs:
   probe:
     runs-on: windows-2022
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Probe
         shell: powershell
         run: ./tests/integration/probe.ps1 -LogDir "$env:RUNNER_TEMP\probe"

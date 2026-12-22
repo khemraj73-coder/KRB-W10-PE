@@ -1,143 +1,123 @@
-param([Parameter(Mandatory)] [string] $LogDir)
+# TEMPORARY: inspects official Microsoft media on the runner. Removed before release.
+param([string]$LogDir = "$env:RUNNER_TEMP\probe")
+$ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 New-Item -ItemType Directory -Force $LogDir | Out-Null
 $log = Join-Path $LogDir 'probe.log'
-function Say($m) { Write-Host $m; Add-Content -Path $log -Value $m }
-function Section($name, [scriptblock] $body) {
+function Say([string]$m) { Add-Content -Path $log -Value $m; Write-Host $m }
+function Section($name, [scriptblock]$body) {
     Say "=== $name"
-    try { & $body } catch { Say "ERROR in ${name}: $($_.Exception.Message)"; Say $_.ScriptStackTrace; Write-Host "::warning::$name failed: $($_.Exception.Message)" }
+    try { & $body } catch { Say "ERROR in ${name}: $($_.Exception.Message)`n$($_.ScriptStackTrace)" }
 }
 
 Section 'catalog' {
-    $ErrorActionPreference = 'Stop'
-    Set-Location D:\
-    curl.exe -sSL --fail -o products.cab 'https://go.microsoft.com/fwlink/?LinkId=841361'
-    Say "curl exit $LASTEXITCODE size $((Get-Item products.cab).Length)"
     New-Item -ItemType Directory -Force D:\catalog | Out-Null
-    Say ((expand.exe D:\products.cab -F:* D:\catalog) -join ' | ')
-    Say ('extracted: ' + ((Get-ChildItem D:\catalog -Recurse -File | ForEach-Object { "$($_.FullName) $($_.Length)" }) -join ' ; '))
-    $xmlFile = Get-ChildItem D:\catalog -Filter *.xml -Recurse | Select-Object -First 1
-    if (-not $xmlFile) {
-        $inner = Get-ChildItem D:\catalog -Filter *.cab -Recurse | Select-Object -First 1
-        New-Item -ItemType Directory -Force D:\catalog2 | Out-Null
-        Say ((expand.exe $inner.FullName -F:* D:\catalog2) -join ' | ')
-        Say ('inner: ' + ((Get-ChildItem D:\catalog2 -Recurse -File | ForEach-Object { "$($_.Name) $($_.Length)" }) -join ' ; '))
-        $xmlFile = Get-ChildItem D:\catalog2 -Filter *.xml -Recurse | Select-Object -First 1
-    }
-    Say "catalog xml: $($xmlFile.FullName)"
-    [xml]$x = Get-Content $xmlFile.FullName -Raw
+    curl.exe -sSL -o D:\catalog\outer.cab 'https://go.microsoft.com/fwlink/?LinkId=841361'
+    expand.exe D:\catalog\outer.cab -F:* D:\catalog | Out-Null
+    $f = Get-ChildItem D:\catalog -File | Where-Object Name -ne 'outer.cab' | Select-Object -First 1
+    $head = -join [char[]]([IO.File]::ReadAllBytes($f.FullName)[0..59])
+    Say "inner $($f.Name) $($f.Length) head=$head"
+    [xml]$x = Get-Content -LiteralPath $f.FullName -Raw
     $files = @($x.MCT.Catalogs.Catalog.PublishedMedia.Files.File)
-    Say "entries: $($files.Count)"
-    $files | Where-Object { $_.FileName -like '19045*x64FRE_en-us.esd' } | ForEach-Object { "$($_.FileName) $($_.Edition) $($_.Size)" } | Sort-Object -Unique | ForEach-Object { Say $_ }
-    $script:pick = $files | Where-Object { $_.FileName -like '19045*CLIENTCONSUMER_RET_x64FRE_en-us.esd' } | Select-Object -First 1
-    Say "pick=$($script:pick.FileName) sha1=$($script:pick.Sha1) url=$($script:pick.FilePath)"
+    Say "files=$($files.Count) catalog-version=$($x.MCT.Catalogs.Catalog.version)"
+    $pick = @($files | Where-Object { $_.FileName -match '^19045\..*CLIENTCONSUMER_RET_x64FRE_en-us\.esd$' })
+    Say "candidates=$($pick.Count)"
+    $pick | Select-Object -First 1 | ForEach-Object {
+        Say "FileName=$($_.FileName)"; Say "Sha1=$($_.Sha1)"; Say "Size=$($_.Size)"; Say "FilePath=$($_.FilePath)"
+        Say "Edition=$($_.Edition) Architecture=$($_.Architecture) LanguageCode=$($_.LanguageCode)"
+        $script:pick = $_
+    }
+    Say "editions for that file: $(($pick | ForEach-Object Edition) -join ',')"
 }
 
 Section 'download' {
-    $ErrorActionPreference = 'Stop'
-    $t = Measure-Command { curl.exe -sSL --fail --retry 3 -o D:\install.esd $script:pick.FilePath }
-    Say "download exit $LASTEXITCODE in $([int]$t.TotalSeconds)s size $((Get-Item D:\install.esd).Length)"
-    Say "sha1 match: $((Get-FileHash D:\install.esd -Algorithm SHA1).Hash -eq $script:pick.Sha1)"
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    curl.exe -sSL -o D:\install.esd $script:pick.FilePath
+    Say "curl exit $LASTEXITCODE size $((Get-Item D:\install.esd).Length) in $([int]$sw.Elapsed.TotalSeconds)s"
+    $h = (Get-FileHash D:\install.esd -Algorithm SHA1).Hash
+    Say "sha1 $h matches=$($h -eq $script:pick.Sha1.ToUpper())"
 }
 
 Section 'images' {
-    $ErrorActionPreference = 'Stop'
-    $imgs = Get-WindowsImage -ImagePath D:\install.esd
-    foreach ($i in $imgs) {
+    foreach ($i in Get-WindowsImage -ImagePath D:\install.esd) {
         $d = Get-WindowsImage -ImagePath D:\install.esd -Index $i.ImageIndex
-        Say "$($i.ImageIndex): $($i.ImageName) | EditionId=$($d.EditionId) Arch=$($d.Architecture) Version=$($d.Version) SPBuild=$($d.SPBuild) InstallationType=$($d.InstallationType) Lang=$($d.Languages -join ',') Size=$($d.ImageSize)"
+        Say "[$($i.ImageIndex)] $($i.ImageName) edition=$($d.EditionId) ver=$($d.Version) arch=$($d.Architecture) lang=$($d.Languages) type=$($d.InstallationType)"
     }
 }
 
-Section 'bootwim' {
-    $ErrorActionPreference = 'Stop'
-    New-Item -ItemType Directory -Force D:\media\sources, D:\mnt | Out-Null
+Section 'media' {
+    New-Item -ItemType Directory -Force D:\media | Out-Null
     Expand-WindowsImage -ImagePath D:\install.esd -Index 1 -ApplyPath D:\media | Out-Null
-    Export-WindowsImage -SourceImagePath D:\install.esd -SourceIndex 3 -DestinationImagePath D:\media\sources\boot-setup.wim -CompressionType fast | Out-Null
-    Mount-WindowsImage -ImagePath D:\media\sources\boot-setup.wim -Index 1 -Path D:\mnt | Out-Null
-    Say ('boot root: ' + ((Get-ChildItem D:\mnt -Force).Name -join ' '))
-    Say ('sources: ' + ((Get-ChildItem D:\mnt\sources -File).Name -join ' '))
-    foreach ($f in 'Windows\System32\winpeshl.ini','Windows\System32\startnet.cmd','Windows\System32\winpeshl.exe','Windows\System32\Narrator.exe','Windows\System32\winpe.jpg','Windows\System32\setup.bmp','Windows\System32\WindowsPowerShell\v1.0\powershell.exe','setup.exe','sources\setup.exe','sources\recovery\recenv.exe','Windows\System32\Speech_OneCore','Windows\System32\bootsect.exe','Windows\System32\bcdboot.exe','Windows\System32\diskpart.exe','Windows\System32\reagentc.exe') {
-        Say "$f exists=$(Test-Path (Join-Path D:\mnt $f))"
+    Get-ChildItem D:\media -Recurse -File | ForEach-Object {
+        $rel = $_.FullName.Substring(9)
+        if ($rel -match '(?i)^(boot\\etfsboot\.com|efi\\microsoft\\boot\\efisys|efi\\boot|sources\\(setup\.exe|.*\.(rtf|clg|cfg|bmp|jpg))|setup\.exe|autorun|bootmgr|support)' ) { Say "  $rel $($_.Length)" }
     }
-    foreach ($f in 'Windows\System32\winpeshl.ini','Windows\System32\startnet.cmd') {
-        if (Test-Path "D:\mnt\$f") { Say "--- $f"; Get-Content "D:\mnt\$f" | ForEach-Object { Say "  $_" } }
+    Say "media files: $((Get-ChildItem D:\media -Recurse -File).Count); sources: $((Get-ChildItem D:\media\sources -File).Count)"
+}
+
+Section 'setup-bootwim' {
+    Export-WindowsImage -SourceImagePath D:\install.esd -SourceIndex 3 -DestinationImagePath D:\boot.wim -CompressionType max -CheckIntegrity -Setbootable | Out-Null
+    Say "boot.wim from index 3: $((Get-Item D:\boot.wim).Length)"
+    New-Item -ItemType Directory -Force D:\bootmnt | Out-Null
+    Mount-WindowsImage -ImagePath D:\boot.wim -Index 1 -Path D:\bootmnt -ReadOnly | Out-Null
+    Say "root: $((Get-ChildItem D:\bootmnt -Force).Name -join ', ')"
+    foreach ($p in 'setup.exe', 'sources\setup.exe', 'sources\setuphost.exe', 'sources\recovery\recenv.exe', 'Windows\System32\winpeshl.ini', 'Windows\System32\winpeshl.exe', 'Windows\System32\startnet.cmd', 'Windows\System32\setup.bmp', 'Windows\System32\winpe.jpg', 'sources\background.bmp', 'sources\background_cli.bmp', 'Windows\System32\usp10.dll', 'Windows\System32\lpk.dll', 'Windows\Fonts\segoeui.ttf', 'Windows\Fonts\Nirmala.ttf', 'Windows\Fonts\Nirmala.ttc', 'Windows\Fonts\mangal.ttf', 'Windows\System32\narrator.exe', 'Windows\System32\Utilman.exe', 'Windows\System32\license.rtf', 'Windows\System32\en-US\license.rtf') {
+        $full = Join-Path D:\bootmnt $p
+        if (Test-Path -LiteralPath $full) { Say "  yes $p $((Get-Item -LiteralPath $full).Length)" } else { Say "  no  $p" }
     }
-    Say ('fonts: ' + ((Get-ChildItem D:\mnt\Windows\Fonts).Name -join ' '))
-    reg load HKLM\PROBESYS D:\mnt\Windows\System32\config\SYSTEM | Out-Null
-    reg load HKLM\PROBESW D:\mnt\Windows\System32\config\SOFTWARE | Out-Null
-    Say ('Setup key: ' + ((reg query HKLM\PROBESYS\Setup) -join ' | '))
-    $cv = Get-ItemProperty 'HKLM:\PROBESW\Microsoft\Windows NT\CurrentVersion'
-    Say "boot DisplayVersion=$($cv.DisplayVersion) Build=$($cv.CurrentBuild) UBR=$($cv.UBR) EditionID=$($cv.EditionID) ProductName=$($cv.ProductName)"
-    Remove-Variable cv; [gc]::Collect(); [gc]::WaitForPendingFinalizers(); Start-Sleep 2
-    reg unload HKLM\PROBESYS | Out-Null; Say "unload sys $LASTEXITCODE"
-    reg unload HKLM\PROBESW | Out-Null; Say "unload sw $LASTEXITCODE"
-    Say ('packages: ' + ((Get-WindowsPackage -Path D:\mnt | ForEach-Object { $_.PackageName.Split('~')[0] } | Where-Object { $_ -match 'WinPE|Setup|Narrator|Speech|Font|Access' }) -join ' '))
-    Dismount-WindowsImage -Path D:\mnt -Discard | Out-Null
-    Say ('media root: ' + ((Get-ChildItem D:\media -Force).Name -join ' '))
-    Say ('media boot files: ' + ((Get-ChildItem D:\media\boot, D:\media\efi\microsoft\boot, D:\media\efi\boot -File).Name -join ' '))
-}
-
-Section 'adk' {
-    $ErrorActionPreference = 'Stop'
-    curl.exe -sSL --fail -o D:\adksetup.exe 'https://go.microsoft.com/fwlink/?linkid=2120254'
-    curl.exe -sSL --fail -o D:\adkwinpesetup.exe 'https://go.microsoft.com/fwlink/?linkid=2120253'
-    $t = Measure-Command { $p = Start-Process D:\adksetup.exe -ArgumentList '/quiet /norestart /ceip off /features OptionId.DeploymentTools' -Wait -PassThru; Say "adksetup exit $($p.ExitCode)" }
-    Say "adk deployment tools in $([int]$t.TotalSeconds)s"
-    $t = Measure-Command { $p = Start-Process D:\adkwinpesetup.exe -ArgumentList '/quiet /norestart /ceip off /features OptionId.WindowsPreinstallationEnvironment' -Wait -PassThru; Say "winpesetup exit $($p.ExitCode)" }
-    Say "winpe add-on in $([int]$t.TotalSeconds)s"
-    $kits = (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows Kits\Installed Roots').KitsRoot10
-    $osc = Join-Path $kits 'Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe'
-    Say "oscdimg $(Test-Path $osc) $((Get-Item $osc).VersionInfo.FileVersion)"
-    $oc = Join-Path $kits 'Assessment and Deployment Kit\Windows Preinstallation Environment\amd64\WinPE_OCs'
-    Say ('ocs: ' + ((Get-ChildItem $oc -Filter *.cab).BaseName -join ' '))
-    New-Item -ItemType Directory -Force D:\oc | Out-Null
-    expand.exe (Join-Path $oc 'WinPE-WMI.cab') -F:update.mum D:\oc | Out-Null
-    Say ('WinPE-WMI update.mum: ' + ((Select-String -Path D:\oc\update.mum -Pattern 'assemblyIdentity' | Select-Object -First 1).Line.Trim()))
-    $dism = Join-Path $kits 'Assessment and Deployment Kit\Deployment Tools\amd64\DISM\dism.exe'
-    Say "ADK DISM $((Get-Item $dism).VersionInfo.FileVersion)"
-}
-
-Section 'store' {
-    foreach ($id in '9NBLGGH42THS','9WZDNCRFHWD2','9WZDNCRD29V9','9WZDNCRDTBJJ','9NBLGGH4R32N','9NMPJ99VJBWV','9NBLGGH10PG8','9NG1H8B3ZC7M','9NBLGGH5FV99','9NFFX4SZZ23L','9WZDNCRFJ364','9WZDNCRFJ3Q2','9WZDNCRDTBVB') {
-        try {
-            $r = Invoke-RestMethod -UseBasicParsing "https://storeedgefd.dsx.mp.microsoft.com/v9.0/products/$($id)?market=US&locale=en-us&deviceFamily=Windows.Desktop"
-            Say "$id -> $($r.Payload.Title) | $($r.Payload.PublisherName)"
-        } catch { Say "$id -> ERROR $($_.Exception.Message)" }
+    foreach ($ini in 'D:\bootmnt\Windows\System32\winpeshl.ini', 'D:\bootmnt\Windows\System32\startnet.cmd') {
+        if (Test-Path $ini) { Say "--- $ini"; Get-Content $ini | ForEach-Object { Say "  $_" } }
     }
+    Say "license files: $((Get-ChildItem D:\bootmnt\sources -Recurse -Filter license*.rtf -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName.Substring(11) }) -join ', ')"
+    reg.exe load HKLM\KRBPROBE D:\bootmnt\Windows\System32\config\SYSTEM | Out-Null
+    $s = Get-ItemProperty 'HKLM:\KRBPROBE\Setup'
+    Say "Setup CmdLine=$($s.CmdLine) SetupType=$($s.SetupType) SystemSetupInProgress=$($s.SystemSetupInProgress)"
+    [gc]::Collect(); [gc]::WaitForPendingFinalizers()
+    reg.exe unload HKLM\KRBPROBE | Out-Null
+    Say "packages: $((Get-WindowsPackage -Path D:\bootmnt | ForEach-Object { ($_.PackageName -split '~')[0] }) -join ', ')"
+    Dismount-WindowsImage -Path D:\bootmnt -Discard | Out-Null
 }
 
-Section 'hyperv-wmi' {
-    $ms = Get-CimInstance -Namespace root\virtualization\v2 -ClassName Msvm_VirtualSystemManagementService
-    Say "VSMS: $([bool]$ms)"
-    $vm = New-VM -Name krbprobe2 -Generation 2 -MemoryStartupBytes 1GB
-    Start-VM krbprobe2; Start-Sleep 8
-    $cs = Get-CimInstance -Namespace root\virtualization\v2 -ClassName Msvm_ComputerSystem -Filter "ElementName='krbprobe2'"
-    $vssd = Get-CimAssociatedInstance -InputObject $cs -ResultClassName Msvm_VirtualSystemSettingData | Where-Object VirtualSystemType -like '*Realized'
-    $r = Invoke-CimMethod -InputObject $ms -MethodName GetVirtualSystemThumbnailImage -Arguments @{ TargetSystem = $vssd; WidthPixels = [uint16]1024; HeightPixels = [uint16]768 }
-    Say "thumbnail rc=$($r.ReturnValue) bytes=$($r.ImageData.Length)"
-    $kb = Get-CimAssociatedInstance -InputObject $cs -ResultClassName Msvm_Keyboard
-    Say "keyboard: $([bool]$kb) $(if ($kb) { (Invoke-CimMethod -InputObject $kb -MethodName TypeKey -Arguments @{ keyCode = [uint32]13 }).ReturnValue })"
-    Stop-VM krbprobe2 -TurnOff -Force; Remove-VM krbprobe2 -Force
+Section 'pro-image' {
+    $pro = Get-WindowsImage -ImagePath D:\install.esd | Where-Object ImageName -eq 'Windows 10 Pro' | Select-Object -First 1
+    Say "pro index $($pro.ImageIndex)"
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    Export-WindowsImage -SourceImagePath D:\install.esd -SourceIndex $pro.ImageIndex -DestinationImagePath D:\pro.wim -CompressionType fast | Out-Null
+    Say "export fast in $([int]$sw.Elapsed.TotalSeconds)s size $((Get-Item D:\pro.wim).Length)"
+    New-Item -ItemType Directory -Force D:\promnt | Out-Null
+    $sw.Restart()
+    Mount-WindowsImage -ImagePath D:\pro.wim -Index 1 -Path D:\promnt | Out-Null
+    Say "mount in $([int]$sw.Elapsed.TotalSeconds)s"
+    Say "appx:"; Get-AppxProvisionedPackage -Path D:\promnt | Sort-Object DisplayName | ForEach-Object { Say "  $($_.DisplayName) $($_.Version)" }
+    foreach ($f in 'MicrosoftWindowsPowerShellV2Root', 'MicrosoftWindowsPowerShellV2', 'NetFx3', 'SMB1Protocol', 'Internet-Explorer-Optional-amd64', 'Printing-XPSServices-Features', 'WorkFolders-Client') {
+        $o = Get-WindowsOptionalFeature -Path D:\promnt -FeatureName $f -ErrorAction SilentlyContinue
+        Say "feature $f = $($o.State)"
+    }
+    foreach ($p in 'Windows\Fonts\Nirmala.ttf', 'Windows\Fonts\segoeui.ttf', 'Windows\Fonts\seguisb.ttf', 'Windows\Web\Screen\img100.jpg', 'Windows\Web\Wallpaper\Windows\img0.jpg', 'Program Files (x86)\Microsoft\Edge\Application\msedge.exe', 'Windows\SysWOW64\OneDriveSetup.exe', 'Windows\System32\Recovery\winre.wim', 'Windows\System32\oobe\info', 'Windows\Resources\Themes\aero.theme') {
+        $full = Join-Path D:\promnt $p
+        if (Test-Path -LiteralPath $full) { Say "  yes $p $((Get-Item -LiteralPath $full -Force).Length)" } else { Say "  no  $p" }
+    }
+    $layouts = 'D:\promnt\Users\Default\AppData\Local\Microsoft\Windows\Shell'
+    if (Test-Path $layouts) { Get-ChildItem $layouts -File -Force | ForEach-Object { Say "--- $($_.Name) $($_.Length)"; if ($_.Extension -eq '.xml' -and $_.Length -lt 20000) { Get-Content $_.FullName | ForEach-Object { Say "  $_" } } } } else { Say "no Default Shell folder" }
+    reg.exe load HKLM\KRBDEF D:\promnt\Users\Default\NTUSER.DAT | Out-Null
+    reg.exe query HKLM\KRBDEF\Software\Microsoft\Windows\CurrentVersion\Run 2>&1 | ForEach-Object { Say "  run $_" }
+    reg.exe unload HKLM\KRBDEF | Out-Null
+    reg.exe load HKLM\KRBSYS D:\promnt\Windows\System32\config\SYSTEM | Out-Null
+    foreach ($svc in 'MapsBroker', 'TrkWks', 'SysMain', 'WSearch', 'DiagTrack', 'WinDefend', 'Spooler', 'bthserv', 'WlanSvc', 'Audiosrv') {
+        $v = Get-ItemProperty "HKLM:\KRBSYS\ControlSet001\Services\$svc" -ErrorAction SilentlyContinue
+        Say "service $svc Start=$($v.Start) Delayed=$($v.DelayedAutostart)"
+    }
+    [gc]::Collect(); [gc]::WaitForPendingFinalizers()
+    reg.exe unload HKLM\KRBSYS | Out-Null
+    reg.exe load HKLM\KRBSW D:\promnt\Windows\System32\config\SOFTWARE | Out-Null
+    $cv = Get-ItemProperty 'HKLM:\KRBSW\Microsoft\Windows NT\CurrentVersion'
+    Say "ProductName=$($cv.ProductName) EditionID=$($cv.EditionID) build=$($cv.CurrentBuild).$($cv.UBR) display=$($cv.DisplayVersion)"
+    [gc]::Collect(); [gc]::WaitForPendingFinalizers()
+    reg.exe unload HKLM\KRBSW | Out-Null
+    Say "tasks:"
+    foreach ($t in 'Microsoft\Windows\Customer Experience Improvement Program\Consolidator', 'Microsoft\Windows\Customer Experience Improvement Program\UsbCeip', 'Microsoft\Windows\Feedback\Siuf\DmClient', 'Microsoft\Windows\Feedback\Siuf\DmClientOnScenarioDownload', 'Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser') {
+        Say "  $t exists=$(Test-Path -LiteralPath (Join-Path 'D:\promnt\Windows\System32\Tasks' $t))"
+    }
+    Dismount-WindowsImage -Path D:\promnt -Discard | Out-Null
 }
-
-Section 'hyperv' {
-    Say "Hyper-V module: $((Get-Module -ListAvailable Hyper-V | Select-Object -First 1).Version)"
-    Import-Module Hyper-V -ErrorAction Stop
-    $vm = New-VM -Name krbprobe -Generation 2 -MemoryStartupBytes 1GB -ErrorAction Stop
-    Say "VM created: $($vm.Name) gen=$($vm.Generation)"
-    Set-VMFirmware -VMName krbprobe -EnableSecureBoot On -SecureBootTemplate MicrosoftWindows -ErrorAction Stop
-    Set-VMProcessor -VMName krbprobe -Count 2 -ErrorAction SilentlyContinue
-    Start-VM -Name krbprobe -ErrorAction Stop
-    Start-Sleep 10
-    Say "VM state after start: $((Get-VM krbprobe).State)"
-    Stop-VM -Name krbprobe -TurnOff -Force
-    Remove-VM -Name krbprobe -Force
-}
-
-Section 'host' {
-    Say "DISM $((Get-Item $env:SystemRoot\System32\Dism.exe).VersionInfo.ProductVersion) PS $($PSVersionTable.PSVersion) pwsh=$((Get-Command pwsh -ErrorAction SilentlyContinue).Version)"
-    Say "Pester: $((Get-Module -ListAvailable Pester | ForEach-Object Version) -join ',') PSSA: $((Get-Module -ListAvailable PSScriptAnalyzer | ForEach-Object Version) -join ',')"
-    $q = Get-Command qemu-system-x86_64 -ErrorAction SilentlyContinue
-    Say "qemu preinstalled: $([bool]$q)"
-}
+Say '=== done'
