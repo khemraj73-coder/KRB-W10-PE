@@ -12,8 +12,8 @@ Premium, calm Modern Glass + Minimal. The product should feel like a coherent pe
 
 Use accents sparingly and maintain readable contrast. Avoid text over busy wallpaper.
 
-## Cultural identity
-Use an original, traditional auspicious Nepali/Hindu-Buddhist स्वस्तिक mark with respectful context. Avoid Nazi/Hakenkreuz associations, militaristic framing, or copied political imagery. It is a cultural motif, not a substitute for clear KRB-W10-PE branding.
+## Brand identity
+The primary logo is the **Liquid Glass Monogram**: an original continuous glass-ribbon mark with a cool silver/ice-blue finish, on a deep black canvas. The exact wordmark is `KRB-W10-PE`. Do not reintroduce the previous gold cultural-symbol logo into primary branding. See [VISUAL-IDENTITY.md](VISUAL-IDENTITY.md) for asset usage and placement rules.
 
 ## Effects and typography
 Use subtle translucency, fine borders, soft shadows, and restrained transitions. Provide opaque surfaces and reduced motion on low-memory or accessibility-sensitive systems. Avoid live video wallpaper and GPU-heavy blur. Use legible fonts with Devanagari support.
