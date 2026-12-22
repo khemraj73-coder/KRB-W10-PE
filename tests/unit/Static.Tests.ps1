@@ -26,7 +26,7 @@ Describe 'PowerShell sources' {
         @([System.IO.File]::ReadAllBytes($Path) | Where-Object { $_ -gt 127 }).Count | Should -Be 0
     }
 
-    It 'calls only existing Krb functions with existing parameters' {
+    It 'calls only existing Krb functions, with parameters they accept' {
         $files = @(Get-ChildItem -Path (Join-Path $script:Repo 'src'), (Join-Path $script:Repo 'scripts') -Recurse -File |
                 Where-Object { $_.Extension -in '.ps1', '.psm1' })
         $definitions = @{}
@@ -39,8 +39,16 @@ Describe 'PowerShell sources' {
                 $parameters = @()
                 if ($f.Parameters) { $parameters = @($f.Parameters) }
                 elseif ($f.Body.ParamBlock) { $parameters = @($f.Body.ParamBlock.Parameters) }
+                # An explicit Position on any parameter makes all the others named-only.
+                $switches = @($parameters | Where-Object { $_.StaticType -eq [switch] } | ForEach-Object { $_.Name.VariablePath.UserPath })
+                $explicit = @($parameters | Where-Object {
+                        @($_.Attributes | Where-Object { $_ -is [System.Management.Automation.Language.AttributeAst] -and $_.TypeName.Name -eq 'Parameter' -and
+                                @($_.NamedArguments | Where-Object { $_.ArgumentName -eq 'Position' }).Count }).Count
+                    })
+                $positional = $explicit.Count
+                if (-not $positional) { $positional = $parameters.Count - $switches.Count }
                 if (-not $definitions.ContainsKey($f.Name)) { $definitions[$f.Name] = @() }
-                $definitions[$f.Name] += [pscustomobject]@{ File = $file.FullName; Parameters = @($parameters | ForEach-Object { $_.Name.VariablePath.UserPath }) }
+                $definitions[$f.Name] += [pscustomobject]@{ File = $file.FullName; Parameters = @($parameters | ForEach-Object { $_.Name.VariablePath.UserPath }); Switches = $switches; Positional = $positional }
             }
             foreach ($c in $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Export-ModuleMember' }, $true)) {
                 $exports[$file.FullName] = @($c.FindAll({ param($n) $n -is [System.Management.Automation.Language.StringConstantExpressionAst] }, $true) | ForEach-Object Value)
@@ -58,12 +66,24 @@ Describe 'PowerShell sources' {
                     $definition = $definitions[$name][0]
                     if ($definition.File -like '*.psm1' -and $exports[$definition.File] -notcontains $name) { "$where calls $name, which its module does not export" }
                 }
-                foreach ($element in $command.CommandElements) {
-                    if ($element -isnot [System.Management.Automation.Language.CommandParameterAst]) { continue }
+                $elements = @($command.CommandElements | Select-Object -Skip 1)
+                $unnamed = 0
+                $splatted = $false
+                for ($i = 0; $i -lt $elements.Count; $i++) {
+                    $element = $elements[$i]
+                    if ($element -is [System.Management.Automation.Language.VariableExpressionAst] -and $element.Splatted) { $splatted = $true; continue }
+                    if ($element -isnot [System.Management.Automation.Language.CommandParameterAst]) { $unnamed++; continue }
                     $p = $element.ParameterName
-                    if ($common -contains $p) { continue }
-                    if (-not @($definition.Parameters | Where-Object { $_.StartsWith($p, [StringComparison]::OrdinalIgnoreCase) }).Count) { "$where $name has no parameter -$p" }
+                    if ($common -contains $p) {
+                        if (-not $element.Argument -and @('Verbose', 'Debug', 'WhatIf', 'Confirm') -notcontains $p) { $i++ }
+                        continue
+                    }
+                    $full = $definition.Parameters | Where-Object { $_.StartsWith($p, [StringComparison]::OrdinalIgnoreCase) } | Select-Object -First 1
+                    if (-not $full) { "$where $name has no parameter -$p"; continue }
+                    # The next element is this parameter's value.
+                    if (-not $element.Argument -and $definition.Switches -notcontains $full) { $i++ }
                 }
+                if (-not $splatted -and $unnamed -gt $definition.Positional) { "$where $name gets $unnamed positional arguments but accepts $($definition.Positional)" }
             }
         }
         $problems | Should -BeNullOrEmpty

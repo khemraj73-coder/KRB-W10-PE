@@ -27,6 +27,7 @@ if (-not ('Krb.CcNative' -as [type])) {
     Add-Type -Namespace Krb -Name CcNative -MemberDefinition @'
 [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 [System.Runtime.InteropServices.DllImport("gdi32.dll")] public static extern int AddFontResourceEx(string file, uint flags, System.IntPtr reserved);
+[System.Runtime.InteropServices.DllImport("gdi32.dll")] public static extern bool RemoveFontResourceEx(string file, uint flags, System.IntPtr reserved);
 '@
 }
 [void][Krb.CcNative]::SetProcessDPIAware()
@@ -47,8 +48,16 @@ $script:Page = 'home'
 $script:Running = $null
 $script:HighContrast = [System.Windows.Forms.SystemInformation]::HighContrast
 
-foreach ($font in @(Get-ChildItem -Path (Join-Path $script:Root 'assets\fonts') -Filter *.ttf -Recurse -ErrorAction SilentlyContinue)) {
-    [void][Krb.CcNative]::AddFontResourceEx($font.FullName, 0, [System.IntPtr]::Zero)
+# An installed KRB system already has them; otherwise load the bundled copies and unload them on exit
+# (a loaded font keeps its file locked).
+$script:LoadedFonts = @()
+if (-not (Test-Path -LiteralPath (Join-Path $env:SystemRoot 'Fonts\Poppins-Regular.ttf'))) {
+    foreach ($font in @(Get-ChildItem -Path (Join-Path $script:Root 'assets\fonts') -Filter *.ttf -Recurse -ErrorAction SilentlyContinue)) {
+        if ([Krb.CcNative]::AddFontResourceEx($font.FullName, 0, [System.IntPtr]::Zero)) { $script:LoadedFonts += $font.FullName }
+    }
+}
+function Remove-CcFont {
+    foreach ($path in $script:LoadedFonts) { [void][Krb.CcNative]::RemoveFontResourceEx($path, 0, [System.IntPtr]::Zero) }
 }
 $families = @((New-Object System.Drawing.Text.InstalledFontCollection).Families | ForEach-Object Name)
 $script:FontName = @('Poppins', 'Segoe UI', 'Nirmala UI') | Where-Object { $families -contains $_ } | Select-Object -First 1
@@ -454,27 +463,31 @@ function New-CcWindow {
 $script:Form = New-CcWindow
 Update-CcChrome
 
-if ($RenderTo) {
-    New-Item -ItemType Directory -Force -Path $RenderTo | Out-Null
-    $script:Form.ShowInTaskbar = $false
-    $script:Form.Show()
-    $n = 0
-    foreach ($shot in @(@('en', 'home'), @('en', 'tweaks'), @('en', 'appearance'), @('en', 'apps'), @('ne', 'home'), @('ne', 'appearance'))) {
-        $n++
-        $script:Lang = $shot[0]
-        Update-CcChrome
-        Show-CcPage $shot[1]
-        [System.Windows.Forms.Application]::DoEvents()
-        $bitmap = New-Object System.Drawing.Bitmap($script:Form.Width, $script:Form.Height)
-        $script:Form.DrawToBitmap($bitmap, (New-Object System.Drawing.Rectangle(0, 0, $script:Form.Width, $script:Form.Height)))
-        $file = Join-Path $RenderTo ('cc-{0:D2}-{1}-{2}.png' -f $n, $shot[1], $shot[0])
-        $bitmap.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)
-        $bitmap.Dispose()
-        Write-KrbLog "Rendered $file"
+try {
+    if ($RenderTo) {
+        New-Item -ItemType Directory -Force -Path $RenderTo | Out-Null
+        $script:Form.ShowInTaskbar = $false
+        $script:Form.Show()
+        $n = 0
+        foreach ($shot in @(@('en', 'home'), @('en', 'tweaks'), @('en', 'appearance'), @('en', 'apps'), @('ne', 'home'), @('ne', 'appearance'))) {
+            $n++
+            $script:Lang = $shot[0]
+            Update-CcChrome
+            Show-CcPage $shot[1]
+            [System.Windows.Forms.Application]::DoEvents()
+            $bitmap = New-Object System.Drawing.Bitmap($script:Form.Width, $script:Form.Height)
+            $script:Form.DrawToBitmap($bitmap, (New-Object System.Drawing.Rectangle(0, 0, $script:Form.Width, $script:Form.Height)))
+            $file = Join-Path $RenderTo ('cc-{0:D2}-{1}-{2}.png' -f $n, $shot[1], $shot[0])
+            $bitmap.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)
+            $bitmap.Dispose()
+            Write-KrbLog "Rendered $file"
+        }
+        $script:Form.Close()
+        return
     }
-    $script:Form.Close()
-    return
-}
 
-$script:Form.Add_Shown({ Invoke-Safely { Show-CcPage 'home' } })
-[System.Windows.Forms.Application]::Run($script:Form)
+    $script:Form.Add_Shown({ Invoke-Safely { Show-CcPage 'home' } })
+    [System.Windows.Forms.Application]::Run($script:Form)
+} finally {
+    Remove-CcFont
+}
