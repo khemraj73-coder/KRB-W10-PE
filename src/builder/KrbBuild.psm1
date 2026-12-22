@@ -275,6 +275,11 @@ function Update-KrbInstallImage {
         [string] $ImagePath, [string] $MountDirectory, $Config, [string] $Version,
         [switch] $KeepApps, [string] $DriversPath, [string] $UpdatesPath
     )
+    $apps = @((Read-KrbJson (Join-Path $script:RepoRoot 'config\apps.json')).remove)
+    $protected = @((Read-KrbJson (Join-Path $script:RepoRoot 'config\protected.json')).appxPackages)
+    foreach ($app in $apps) {
+        if (@($protected | Where-Object { $app.name -like $_ }).Count) { throw "apps.json names a protected app: $($app.name)" }
+    }
     New-Item -ItemType Directory -Force -Path $MountDirectory | Out-Null
     Mount-WindowsImage -ImagePath $ImagePath -Index 1 -Path $MountDirectory | Out-Null
     $save = $false
@@ -286,7 +291,6 @@ function Update-KrbInstallImage {
         }
         $removed = @()
         if (-not $KeepApps) {
-            $apps = @((Read-KrbJson (Join-Path $script:RepoRoot 'config\apps.json')).remove)
             $removed = @(Remove-KrbProvisionedApps -MountDirectory $MountDirectory -Apps $apps)
         }
         if ($UpdatesPath) {

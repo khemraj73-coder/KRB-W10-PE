@@ -57,6 +57,14 @@ Describe 'Tweak catalog' {
         Test-KrbOperationAllowed -Operation $Operation -Protected $script:Catalog.Protected | Should -Not -BeNullOrEmpty
     }
 
+    It 'never removes a protected app' {
+        $apps = @((Get-Content -Raw -LiteralPath (Join-Path $script:ConfigDir 'apps.json') | ConvertFrom-Json).remove | ForEach-Object name)
+        $patterns = @($script:Catalog.Protected.appxPackages)
+        $apps | Should -Not -BeNullOrEmpty
+        $patterns | Should -Not -BeNullOrEmpty
+        @(foreach ($name in $apps) { if (@($patterns | Where-Object { $name -like $_ }).Count) { $name } }) | Should -BeNullOrEmpty
+    }
+
     It 'gives new accounts the first-run step, and signed-in accounts not' {
         $new = @(Select-KrbTweaks -Catalog $script:Catalog -TweakProfile standard -Context DefaultUser | ForEach-Object id)
         $current = @(Select-KrbTweaks -Catalog $script:Catalog -TweakProfile standard -Context CurrentUser | ForEach-Object id)
