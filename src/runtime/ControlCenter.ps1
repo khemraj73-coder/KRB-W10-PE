@@ -405,8 +405,10 @@ function Update-CcChrome {
 function New-CcWindow {
     $form = New-Object System.Windows.Forms.Form
     $form.StartPosition = 'CenterScreen'
-    $form.ClientSize = New-Object System.Drawing.Size((px 900), (px 640))
-    $form.MinimumSize = New-Object System.Drawing.Size((px 860), (px 600))
+    # Never larger than the screen (small laptops with display scaling).
+    $area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    $form.MinimumSize = New-Object System.Drawing.Size([math]::Min((px 860), $area.Width), [math]::Min((px 600), $area.Height))
+    $form.ClientSize = New-Object System.Drawing.Size([math]::Min((px 900), $area.Width - 16), [math]::Min((px 640), $area.Height - 40))
     $form.BackColor = Get-CcColor 'background'
     $icon = Join-Path $script:Root 'assets\icons\control-center.ico'
     if (Test-Path -LiteralPath $icon) { $form.Icon = New-Object System.Drawing.Icon($icon) }
