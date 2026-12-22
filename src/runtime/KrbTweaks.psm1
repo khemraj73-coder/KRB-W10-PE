@@ -248,10 +248,10 @@ function Get-KrbServiceStart {
     $item = Get-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\$Name" -ErrorAction SilentlyContinue
     if (-not $item) { return $null }
     $start = [int] (Get-KrbProp $item 'Start' -1)
-    $delayed = ([int] (Get-KrbProp $item 'DelayedAutostart' 0)) -eq 1
+    $flag = Get-KrbProp $item 'DelayedAutostart'
     $type = switch ($start) { 2 { 'Automatic' } 3 { 'Manual' } 4 { 'Disabled' } default { $null } }
     if (-not $type) { return $null }
-    return [pscustomobject]@{ StartType = $type; Delayed = ($type -eq 'Automatic' -and $delayed) }
+    return [pscustomobject]@{ StartType = $type; Delayed = ($type -eq 'Automatic' -and $flag -eq 1); DelayedFlag = $flag }
 }
 
 function Set-KrbServiceStart {
@@ -450,7 +450,7 @@ function Invoke-KrbOperation {
                 Set-KrbServiceStart -Name $Operation.name -StartType $Operation.startType -Delayed $false
                 if ($Operation.startType -eq 'Disabled') { Stop-Service -Name $Operation.name -Force -ErrorAction SilentlyContinue }
             }
-            return [ordered]@{ type = 'service'; name = $Operation.name; startType = $previous.StartType; delayed = $previous.Delayed }
+            return [ordered]@{ type = 'service'; name = $Operation.name; startType = $previous.StartType; delayed = $previous.Delayed; delayedFlag = $previous.DelayedFlag }
         }
         'task' {
             $enabled = Get-KrbTaskEnabled -Path $Operation.path -Name $Operation.name
@@ -552,7 +552,14 @@ function Restore-KrbRecord {
                 Remove-KrbEmptyKeys -Root $Root -Keys @(Get-KrbProp $Record 'createdKeys' @())
             }
         }
-        'service' { Set-KrbServiceStart -Name $Record.name -StartType $Record.startType -Delayed ([bool] $Record.delayed) }
+        'service' {
+            Set-KrbServiceStart -Name $Record.name -StartType $Record.startType -Delayed ([bool] $Record.delayed)
+            # sc.exe resets the delayed-start flag, even on disabled services; put the recorded value back.
+            $key = "HKLM:\SYSTEM\CurrentControlSet\Services\$($Record.name)"
+            $flag = Get-KrbProp $Record 'delayedFlag'
+            if ($null -ne $flag) { New-ItemProperty -LiteralPath $key -Name 'DelayedAutostart' -Value ([int] $flag) -PropertyType DWord -Force | Out-Null }
+            else { Remove-ItemProperty -LiteralPath $key -Name 'DelayedAutostart' -ErrorAction SilentlyContinue }
+        }
         'task' { if ($Record.enabled) { Enable-ScheduledTask -TaskPath $Record.path -TaskName $Record.name | Out-Null } }
         'feature' {
             if ($Record.state -eq 'Enabled') {
