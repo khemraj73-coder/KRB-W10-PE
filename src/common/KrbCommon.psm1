@@ -31,7 +31,7 @@ function Write-KrbLog {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory, Position = 0)] [AllowEmptyString()] [string] $Message,
-        [ValidateSet('INFO', 'WARN', 'ERROR', 'STEP', 'OK')] [string] $Level = 'INFO'
+        [Parameter(Position = 1)] [ValidateSet('INFO', 'WARN', 'ERROR', 'STEP', 'OK')] [string] $Level = 'INFO'
     )
     $line = '{0} [{1}] {2}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Level, $Message
     switch ($Level) {

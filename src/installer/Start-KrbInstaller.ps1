@@ -38,6 +38,7 @@ if (-not ('Krb.InstallerNative' -as [type])) {
 [System.Runtime.InteropServices.DllImport("kernel32.dll")] public static extern System.IntPtr GetConsoleWindow();
 [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr hWnd, int nCmdShow);
 [System.Runtime.InteropServices.DllImport("gdi32.dll")] public static extern int AddFontResourceEx(string file, uint flags, System.IntPtr reserved);
+[System.Runtime.InteropServices.DllImport("gdi32.dll")] public static extern bool RemoveFontResourceEx(string file, uint flags, System.IntPtr reserved);
 '@
 }
 [void][Krb.InstallerNative]::SetProcessDPIAware()
@@ -54,8 +55,16 @@ $profileConfig = Read-KrbJson (Join-Path $script:Root 'config\profile.json')
 $script:Palette = $profileConfig.design.palette
 
 # Fonts: Poppins (bundled, covers Devanagari) with Segoe UI as fallback.
-foreach ($font in @(Get-ChildItem -Path (Join-Path $script:Root 'assets\fonts') -Filter *.ttf -Recurse -ErrorAction SilentlyContinue)) {
-    [void][Krb.InstallerNative]::AddFontResourceEx($font.FullName, 0, [System.IntPtr]::Zero)
+# An installed KRB system already has them; otherwise load the bundled copies and unload them on exit
+# (a loaded font keeps its file locked).
+$script:LoadedFonts = @()
+if (-not (Test-Path -LiteralPath (Join-Path $env:SystemRoot 'Fonts\Poppins-Regular.ttf'))) {
+    foreach ($font in @(Get-ChildItem -Path (Join-Path $script:Root 'assets\fonts') -Filter *.ttf -Recurse -ErrorAction SilentlyContinue)) {
+        if ([Krb.InstallerNative]::AddFontResourceEx($font.FullName, 0, [System.IntPtr]::Zero)) { $script:LoadedFonts += $font.FullName }
+    }
+}
+function Remove-KrbInstallerFont {
+    foreach ($path in $script:LoadedFonts) { [void][Krb.InstallerNative]::RemoveFontResourceEx($path, 0, [System.IntPtr]::Zero) }
 }
 $installed = @((New-Object System.Drawing.Text.InstalledFontCollection).Families | ForEach-Object Name)
 $script:FontName = @('Poppins', 'Segoe UI', 'Nirmala UI', 'Microsoft Sans Serif') | Where-Object { $installed -contains $_ } | Select-Object -First 1
@@ -333,7 +342,7 @@ function Format-KrbDiskDetails {
 
 # ------------------------------------------------------------------------------------------ pages
 
-function Build-WelcomePage {
+function Add-KrbWelcomePage {
     Add-KrbContent (New-KrbLabel (T 'welcomeTitle') 22 -Bold)
     Add-KrbContent (New-KrbLabel (T 'greeting') 14 -Role accent -Bottom 10)
     Add-KrbContent (New-KrbLabel (T 'welcomeBody') 11)
@@ -356,7 +365,7 @@ function Build-WelcomePage {
     $script:FocusControl = $install
 }
 
-function Build-CheckPage {
+function Add-KrbCheckPage {
     Add-KrbContent (New-KrbLabel (T 'checkTitle') 20 -Bold)
     Add-KrbContent (New-KrbLabel (T 'checkIntro') 10.5 -Role muted -Bottom 12)
     $failed = $false
@@ -377,7 +386,7 @@ function Build-CheckPage {
     $script:FocusControl = $next
 }
 
-function Build-EditionPage {
+function Add-KrbEditionPage {
     Add-KrbContent (New-KrbLabel (T 'editionTitle') 20 -Bold)
     Add-KrbContent (New-KrbLabel (T 'editionIntro') 10 -Role muted)
     $items = @($script:State.Images | ForEach-Object { '{0}.  {1}   ({2})' -f $_.Index, $_.Name, $_.Version })
@@ -454,7 +463,7 @@ function Update-KrbDiskPage {
     $script:NextButton.Enabled = $ok
 }
 
-function Build-DiskPage {
+function Add-KrbDiskPage {
     Add-KrbContent (New-KrbLabel (T 'diskTitle') 20 -Bold -Bottom 8)
     $erase = New-KrbChoice Radio (T 'modeErase') ($script:State.Mode -eq 'erase')
     $erase.Add_CheckedChanged({ if ($this.Checked) { $script:State.Mode = 'erase'; Update-KrbDiskPage } })
@@ -489,7 +498,7 @@ function Update-KrbConfirm {
     $script:StartButton.Enabled = ($script:State.Mode -eq 'manual') -or (Test-KrbEraseConfirmation -Acknowledged $script:State.Acknowledged -Typed $script:State.Typed)
 }
 
-function Build-ConfirmPage {
+function Add-KrbConfirmPage {
     Add-KrbContent (New-KrbLabel (T 'confirmTitle') 20 -Bold -Bottom 8)
     $image = @($script:State.Images | Where-Object { $_.Index -eq $script:State.ImageIndex }) | Select-Object -First 1
     $profileText = @{ standard = 'Standard'; lite = 'Lite' }[$script:State.TweakProfile]
@@ -524,7 +533,7 @@ function Build-ConfirmPage {
     $script:FocusControl = $focus
 }
 
-function Build-InstallPage {
+function Add-KrbInstallPage {
     Add-KrbContent (New-KrbLabel (T 'installTitle') 20 -Bold -Bottom 10)
     foreach ($step in 'stepVerify', 'stepAnswer', 'stepSetup') {
         $state = Get-KrbProp $script:State.Progress $step 'waiting'
@@ -535,7 +544,7 @@ function Build-InstallPage {
     Add-KrbContent (New-KrbLabel (T 'setupRunning') 10.5 -Role muted -Top 14)
 }
 
-function Build-DonePage {
+function Add-KrbDonePage {
     Add-KrbContent (New-KrbLabel (T 'doneTitle') 22 -Bold)
     Add-KrbContent (New-KrbLabel (T 'greeting') 14 -Role accent -Bottom 10)
     Add-KrbContent (New-KrbLabel (T 'doneBody') 11)
@@ -560,7 +569,7 @@ function Build-DonePage {
     }
 }
 
-function Build-FailPage {
+function Add-KrbFailPage {
     Add-KrbContent (New-KrbLabel (T 'failTitle') 22 -Bold -Role danger)
     Add-KrbContent (New-KrbLabel ((T 'failBody') -f (Format-KrbExitCode $script:State.ExitCode)) 12)
     if ($script:State.Mode -eq 'erase') { Add-KrbContent (New-KrbLabel (T 'failUnchanged') 10.5 -Role muted) }
@@ -800,7 +809,7 @@ function Show-KrbPage {
     Set-KrbTopBar
     $script:ContentWidth = [math]::Max(360, $script:Form.ClientSize.Width - $script:Sidebar.Width - (px 110))
     $script:FocusControl = $null
-    $builder = 'Build-' + $Name.Substring(0, 1).ToUpper() + $Name.Substring(1) + 'Page'
+    $builder = 'Add-Krb' + $Name.Substring(0, 1).ToUpper() + $Name.Substring(1) + 'Page'
     & $builder
     $script:Form.ResumeLayout($true)
     if ($script:FocusControl) { $script:Form.ActiveControl = $script:FocusControl }
@@ -884,40 +893,44 @@ catch {
     Update-KrbChecks
 }
 
-if ($RenderTo) {
-    New-Item -ItemType Directory -Force -Path $RenderTo | Out-Null
-    $script:Form.Show()
-    $script:State.DiskNumber = 0
-    $shots = @(
-        @{ Page = 'welcome' }, @{ Page = 'check' }, @{ Page = 'edition' }, @{ Page = 'disk' }, @{ Page = 'confirm'; Typed = 'ERASE'; Ack = $true },
-        @{ Page = 'install' }, @{ Page = 'done' }, @{ Page = 'fail' },
-        @{ Page = 'welcome'; Lang = 'ne' }, @{ Page = 'disk'; Lang = 'ne' }, @{ Page = 'confirm'; Lang = 'ne' },
-        @{ Page = 'check'; Contrast = $true; Scale = 1.4 }
-    )
-    $script:State.Progress = @{ stepVerify = 'done'; stepAnswer = 'done'; stepSetup = 'running' }
-    $script:State.ExitCode = -1073741819
-    $script:State.ErrorLines = @('Sample error line for preview.')
-    $n = 0
-    foreach ($shot in $shots) {
-        $n++
-        $script:State.Lang = $(if ($shot.ContainsKey('Lang')) { $shot.Lang } else { $Language })
-        $script:State.Contrast = $shot.ContainsKey('Contrast')
-        $script:State.Scale = $(if ($shot.ContainsKey('Scale')) { $shot.Scale } else { 1.0 })
-        $script:State.Typed = $(if ($shot.ContainsKey('Typed')) { $shot.Typed } else { '' })
-        $script:State.Acknowledged = $shot.ContainsKey('Ack')
-        Update-KrbChecks
-        Show-KrbPage $shot.Page
-        [System.Windows.Forms.Application]::DoEvents()
-        $bitmap = New-Object System.Drawing.Bitmap($script:Form.Width, $script:Form.Height)
-        $script:Form.DrawToBitmap($bitmap, (New-Object System.Drawing.Rectangle(0, 0, $script:Form.Width, $script:Form.Height)))
-        $file = Join-Path $RenderTo ('{0:D2}-{1}-{2}.png' -f $n, $shot.Page, $script:State.Lang)
-        $bitmap.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)
-        $bitmap.Dispose()
-        Write-KrbLog "Rendered $file"
+try {
+    if ($RenderTo) {
+        New-Item -ItemType Directory -Force -Path $RenderTo | Out-Null
+        $script:Form.Show()
+        $script:State.DiskNumber = 0
+        $shots = @(
+            @{ Page = 'welcome' }, @{ Page = 'check' }, @{ Page = 'edition' }, @{ Page = 'disk' }, @{ Page = 'confirm'; Typed = 'ERASE'; Ack = $true },
+            @{ Page = 'install' }, @{ Page = 'done' }, @{ Page = 'fail' },
+            @{ Page = 'welcome'; Lang = 'ne' }, @{ Page = 'disk'; Lang = 'ne' }, @{ Page = 'confirm'; Lang = 'ne' },
+            @{ Page = 'check'; Contrast = $true; Scale = 1.4 }
+        )
+        $script:State.Progress = @{ stepVerify = 'done'; stepAnswer = 'done'; stepSetup = 'running' }
+        $script:State.ExitCode = -1073741819
+        $script:State.ErrorLines = @('Sample error line for preview.')
+        $n = 0
+        foreach ($shot in $shots) {
+            $n++
+            $script:State.Lang = $(if ($shot.ContainsKey('Lang')) { $shot.Lang } else { $Language })
+            $script:State.Contrast = $shot.ContainsKey('Contrast')
+            $script:State.Scale = $(if ($shot.ContainsKey('Scale')) { $shot.Scale } else { 1.0 })
+            $script:State.Typed = $(if ($shot.ContainsKey('Typed')) { $shot.Typed } else { '' })
+            $script:State.Acknowledged = $shot.ContainsKey('Ack')
+            Update-KrbChecks
+            Show-KrbPage $shot.Page
+            [System.Windows.Forms.Application]::DoEvents()
+            $bitmap = New-Object System.Drawing.Bitmap($script:Form.Width, $script:Form.Height)
+            $script:Form.DrawToBitmap($bitmap, (New-Object System.Drawing.Rectangle(0, 0, $script:Form.Width, $script:Form.Height)))
+            $file = Join-Path $RenderTo ('{0:D2}-{1}-{2}.png' -f $n, $shot.Page, $script:State.Lang)
+            $bitmap.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)
+            $bitmap.Dispose()
+            Write-KrbLog "Rendered $file"
+        }
+        $script:Form.Close()
+        return
     }
-    $script:Form.Close()
-    return
-}
 
-$script:Form.Add_Shown({ Invoke-Safely { Show-KrbPage 'welcome' } })
-[System.Windows.Forms.Application]::Run($script:Form)
+    $script:Form.Add_Shown({ Invoke-Safely { Show-KrbPage 'welcome' } })
+    [System.Windows.Forms.Application]::Run($script:Form)
+} finally {
+    Remove-KrbInstallerFont
+}

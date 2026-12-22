@@ -641,6 +641,10 @@ function Get-KrbTweakState {
                 if (-not $admin) { $unknown++; continue }
                 $f = Get-KrbFeatureState -Name $op.name; if ($f) { $ok = ($f -like 'Disabled*') }
             }
+            'lockScreen' {
+                # Windows cannot reliably report the current image, so ask the journal whether KRB set it.
+                $ok = (Read-KrbJournal (Get-KrbJournalPath User)).Contains($Tweak.id)
+            }
             default { continue }
         }
         if ($null -eq $ok) { continue }
