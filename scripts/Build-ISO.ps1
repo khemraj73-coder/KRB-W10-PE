@@ -1,81 +1,166 @@
+<#
+.SYNOPSIS
+    Builds the KRB-W10-PE ISO from official Windows 10 22H2 x64 installation media.
+
+.DESCRIPTION
+    One command: validates the source, selects and confirms Windows 10 Pro, services the install
+    and Windows Setup images, and writes a BIOS + UEFI bootable ISO with a manifest and SHA-256.
+    The source media is never modified. Safe to run again after a failure or interruption.
+    Requires an elevated Windows PowerShell, DISM, and the Windows ADK 2004 with the WinPE add-on.
+
+.EXAMPLE
+    .\scripts\Build-ISO.ps1 -IsoPath C:\ISO\Win10_22H2_English_x64.iso
+
+.EXAMPLE
+    .\scripts\Build-ISO.ps1 -IsoPath D:\ -ImageIndex 6 -TweakProfile lite -ExpectedSha256 <hash>
+#>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)]
-    [ValidateScript({ Test-Path $_ -PathType Container })]
-    [string]$SourceMedia,
-
-    [Parameter(Mandatory = $true)]
-    [ValidateRange(1, 999)]
-    [int]$ImageIndex,
-
-    [Parameter(Mandatory = $true)]
-    [string]$OutputIso,
-
-    [string]$WorkDirectory = (Join-Path $env:TEMP 'KRB-W10-PE-Build')
+    [Parameter(Mandatory)] [Alias('SourceMedia', 'SourceIso')] [string] $IsoPath,
+    [int] $ImageIndex,
+    [switch] $Yes,
+    [Alias('OutputPath')] [string] $OutputIso,
+    [string] $WorkDirectory,
+    [ValidateSet('standard', 'lite')] [string] $TweakProfile,
+    [ValidatePattern('^[0-9A-Fa-f]{64}$')] [string] $ExpectedSha256,
+    [string] $DriversPath,
+    [string] $UpdatesPath,
+    [string] $AdkRoot,
+    [ValidateSet('max', 'fast')] [string] $Compression = 'max',
+    [switch] $KeepApps,
+    [switch] $SplitForFat32,
+    [switch] $KeepWorkDirectory,
+    [switch] $ValidateOnly
 )
 
-Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+Set-StrictMode -Version 2.0
 
-function Get-RequiredTool {
-    param([Parameter(Mandatory = $true)][string]$Name)
-    $tool = Get-Command $Name -ErrorAction SilentlyContinue
-    if (-not $tool) { throw "Required tool '$Name' not found. Install Windows ADK Deployment Tools." }
-    return $tool.Source
+$repo = Split-Path -Parent $PSScriptRoot
+Import-Module (Join-Path $repo 'src\common\KrbCommon.psm1') -DisableNameChecking
+Import-Module (Join-Path $repo 'src\builder\KrbBuild.psm1') -DisableNameChecking
+
+$config = Read-KrbJson (Join-Path $repo 'config\build.json')
+if (-not $TweakProfile) { $TweakProfile = $config.defaultTweakProfile }
+$version = $config.version
+if (-not $OutputIso) { $OutputIso = Join-Path $repo ('out\' + $config.iso.fileName.Replace('{version}', $version)) }
+$OutputIso = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputIso)
+if (-not $WorkDirectory) { $WorkDirectory = Join-Path $repo 'work' }
+$WorkDirectory = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($WorkDirectory)
+$outputDirectory = Split-Path -Parent $OutputIso
+New-Item -ItemType Directory -Force -Path $outputDirectory | Out-Null
+
+$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+Initialize-KrbLog -Path (Join-Path $outputDirectory "logs\build-$stamp.log")
+# Global, so that the DISM cmdlets called inside modules log next to the build log too.
+$dismLog = Join-Path $outputDirectory "logs\dism-$stamp.log"
+$savedDefaults = @{}
+foreach ($pattern in '*-Windows*:LogPath', '*-Appx*:LogPath') {
+    $savedDefaults[$pattern] = $global:PSDefaultParameterValues[$pattern]
+    $global:PSDefaultParameterValues[$pattern] = $dismLog
 }
 
-$dism = Get-RequiredTool -Name 'dism.exe'
-$robocopy = Get-RequiredTool -Name 'robocopy.exe'
-$oscdimg = Get-RequiredTool -Name 'oscdimg.exe'
+Write-KrbLog "KRB-W10-PE $version build started" 'STEP'
+if (-not (Test-KrbAdmin)) { throw 'Run this script from an elevated (Run as administrator) Windows PowerShell.' }
+foreach ($path in $DriversPath, $UpdatesPath) { if ($path -and -not (Test-Path -LiteralPath $path)) { throw "Folder not found: $path" } }
 
-$source = (Resolve-Path -LiteralPath $SourceMedia).Path
-$wimPath = Join-Path $source 'sources\install.wim'
-$esdPath = Join-Path $source 'sources\install.esd'
-$imagePath = if (Test-Path -LiteralPath $wimPath) { $wimPath } elseif (Test-Path -LiteralPath $esdPath) { $esdPath } else { throw 'Source media must contain sources\install.wim or sources\install.esd.' }
+$adk = Get-KrbAdk -AdkRoot $AdkRoot
+$winPeVersion = Test-KrbAdkWinPeVersion -Adk $adk
+Write-KrbLog "ADK: $($adk.Root) (WinPE $winPeVersion)"
 
-Write-Host 'Available Windows image editions:'
-& $dism /Get-WimInfo "/WimFile:$imagePath"
-if ($LASTEXITCODE -ne 0) { throw 'DISM could not inspect the installation image.' }
+$workRoot = [System.IO.Path]::GetPathRoot($WorkDirectory)
+$free = (New-Object System.IO.DriveInfo($workRoot)).AvailableFreeSpace
+if ($free -lt ($config.minimumFreeSpaceGB * 1GB)) { throw "Not enough free space on ${workRoot}: $(Format-KrbSize $free) free, $($config.minimumFreeSpaceGB) GB needed." }
 
-$confirm = Read-Host "Confirm that image index $ImageIndex is Windows 10 Pro by typing the index"
-if ($confirm -ne [string]$ImageIndex) { throw 'Edition confirmation did not match. Build cancelled.' }
+$source = $null
+$started = Get-Date
+try {
+    Write-KrbLog 'Validating the source media' 'STEP'
+    $sourceItem = Get-Item -LiteralPath $IsoPath
+    $sourceHash = $null
+    if (-not $sourceItem.PSIsContainer) {
+        $sourceHash = (Get-FileHash -LiteralPath $sourceItem.FullName -Algorithm SHA256).Hash
+        Write-KrbLog "Source SHA-256: $sourceHash"
+        if ($ExpectedSha256 -and $sourceHash -ne $ExpectedSha256) { throw 'The source ISO does not match -ExpectedSha256.' }
+    } elseif ($ExpectedSha256) { throw '-ExpectedSha256 applies to an .iso file.' }
 
-if (Test-Path -LiteralPath $WorkDirectory) { Remove-Item -LiteralPath $WorkDirectory -Recurse -Force }
-$mediaOut = Join-Path $WorkDirectory 'media'
-New-Item -ItemType Directory -Path $mediaOut -Force | Out-Null
+    $source = Mount-KrbSource -Path $IsoPath
+    $layout = Get-KrbSourceLayout -Root $source.Root
+    $images = @(Get-KrbImageList -ImagePath $layout.InstallImage)
+    foreach ($i in $images) { Write-KrbLog ('  [{0}] {1} ({2}, {3})' -f $i.Index, $i.Name, $i.EditionId, $i.Version) }
+    $select = @{ Images = $images; SourceConfig = $config.source; Yes = $Yes }
+    if ($PSBoundParameters.ContainsKey('ImageIndex')) { $select.ImageIndex = $ImageIndex }
+    if ([Environment]::UserInteractive -and -not $env:CI) { $select.Prompt = { param($message) Read-Host $message } }
+    $image = Select-KrbImage @select
+    Write-KrbLog "Selected index $($image.Index): $($image.Name) $($image.Version)" 'OK'
+    if ($ValidateOnly) { Write-KrbLog 'Validation passed (-ValidateOnly).' 'OK'; return }
 
-& $robocopy $source $mediaOut /E /COPY:DAT /R:2 /W:2 /NFL /NDL /NP
-if ($LASTEXITCODE -ge 8) { throw "Robocopy failed with exit code $LASTEXITCODE." }
+    $work = Initialize-KrbWorkDirectory -Path $WorkDirectory
+    $media = Join-Path $work 'media'
+    Write-KrbLog 'Copying media files' 'STEP'
+    Copy-KrbMedia -SourceRoot $source.Root -Destination $media
 
-$bootEtfs = Join-Path $mediaOut 'boot\etfsboot.com'
-$efiImage = Join-Path $mediaOut 'efi\microsoft\boot\efisys.bin'
-if (-not (Test-Path -LiteralPath $bootEtfs) -or -not (Test-Path -LiteralPath $efiImage)) {
-    throw 'Required BIOS/UEFI boot files are missing from source media.'
+    Write-KrbLog 'Extracting Windows 10 Pro' 'STEP'
+    $proImage = Join-Path $work 'install-pro.wim'
+    $export = @{ SourceImagePath = $layout.InstallImage; SourceIndex = $image.Index; DestinationImagePath = $proImage; CompressionType = 'fast'; CheckIntegrity = $true }
+    if ($layout.Split) { $export.SplitImageFilePattern = (Join-Path $source.Root 'sources\install*.swm') }
+    Export-WindowsImage @export | Out-Null
+    Dismount-KrbSource -Source $source
+    $source = $null
+
+    Write-KrbLog 'Customising Windows 10 Pro' 'STEP'
+    $imageResult = Update-KrbInstallImage -ImagePath $proImage -MountDirectory (Join-Path $work 'mount-install') -Config $config -Version $version -KeepApps:$KeepApps -DriversPath $DriversPath -UpdatesPath $UpdatesPath
+
+    Write-KrbLog "Saving install.wim ($Compression compression)" 'STEP'
+    $installWim = Join-Path $media 'sources\install.wim'
+    Export-WindowsImage -SourceImagePath $proImage -SourceIndex 1 -DestinationImagePath $installWim -CompressionType $Compression -CheckIntegrity | Out-Null
+    Remove-Item -LiteralPath $proImage -Force
+    $installSize = (Get-Item -LiteralPath $installWim).Length
+    if ($installSize -ge 4GB) {
+        if ($SplitForFat32) {
+            Split-WindowsImage -ImagePath $installWim -SplitImagePath (Join-Path $media 'sources\install.swm') -FileSize 4000 -CheckIntegrity | Out-Null
+            Remove-Item -LiteralPath $installWim -Force
+            Write-KrbLog 'install.wim split into .swm files for FAT32 USB drives.'
+        } else {
+            Write-KrbLog "install.wim is $(Format-KrbSize $installSize): write the ISO with a tool that supports files over 4 GB, or rebuild with -SplitForFat32." 'WARN'
+        }
+    }
+
+    Write-KrbLog 'Customising the Windows Setup boot image' 'STEP'
+    Update-KrbBootImage -BootImage (Join-Path $media 'sources\boot.wim') -MountDirectory (Join-Path $work 'mount-boot') -Config $config -Adk $adk -Workspace $work -DriversPath $DriversPath
+    Add-KrbMediaFiles -MediaDirectory $media -TweakProfile $TweakProfile -Workspace $work
+
+    Write-KrbLog 'Writing the ISO (BIOS and UEFI)' 'STEP'
+    New-KrbIsoFile -MediaDirectory $media -OutputIso $OutputIso -Label $config.iso.volumeLabel -Adk $adk
+    $hash = Write-KrbChecksum -Path $OutputIso
+
+    $commit = $null
+    if (Get-Command git -ErrorAction SilentlyContinue) { $commit = (& git -C $repo rev-parse HEAD 2>$null) }
+    Write-KrbJson -Path "$OutputIso.manifest.json" -InputObject ([ordered]@{
+            product    = 'KRB-W10-PE'
+            version    = $version
+            commit     = $commit
+            builtAtUtc = (Get-Date).ToUniversalTime().ToString('o')
+            source     = [ordered]@{ fileName = $sourceItem.Name; sha256 = $sourceHash; imageIndex = $image.Index; editionId = $image.EditionId; imageVersion = $image.Version; currentBuild = "$($imageResult.CurrentBuild).$($imageResult.UBR)"; displayVersion = $imageResult.DisplayVersion }
+            options    = [ordered]@{ tweakProfile = $TweakProfile; keepApps = [bool]$KeepApps; compression = $Compression; splitForFat32 = [bool]$SplitForFat32; drivers = [bool]$DriversPath; updates = [bool]$UpdatesPath }
+            removedApps = @($imageResult.RemovedApps)
+            tools      = [ordered]@{ winPe = $winPeVersion; dism = [string](Get-Item "$env:SystemRoot\System32\dism.exe").VersionInfo.ProductVersion; powershell = [string]$PSVersionTable.PSVersion }
+            output     = [ordered]@{ fileName = [System.IO.Path]::GetFileName($OutputIso); sizeBytes = (Get-Item -LiteralPath $OutputIso).Length; sha256 = $hash }
+        })
+    if (-not $KeepWorkDirectory) { Remove-Item -LiteralPath $work -Recurse -Force }
+    Write-KrbLog ('Done in {0:N0} minutes' -f ((Get-Date) - $started).TotalMinutes) 'OK'
+    Write-KrbLog "ISO:    $OutputIso" 'OK'
+    Write-KrbLog "SHA256: $hash" 'OK'
+} catch {
+    Write-KrbLog $_.Exception.Message 'ERROR'
+    Write-KrbLog $_.ScriptStackTrace 'ERROR'
+    Clear-KrbStaleState -WorkDirectory $WorkDirectory
+    throw
+} finally {
+    if ($source) { Dismount-KrbSource -Source $source }
+    foreach ($pattern in @($savedDefaults.Keys)) {
+        if ($null -eq $savedDefaults[$pattern]) { $global:PSDefaultParameterValues.Remove($pattern) }
+        else { $global:PSDefaultParameterValues[$pattern] = $savedDefaults[$pattern] }
+    }
 }
-
-$null = & $dism /Get-WimInfo "/WimFile:$imagePath" "/Index:$ImageIndex"
-if ($LASTEXITCODE -ne 0) { throw 'Selected image index validation failed.' }
-
-$outFolder = Split-Path -Parent $OutputIso
-if ($outFolder -and -not (Test-Path -LiteralPath $outFolder)) {
-    New-Item -ItemType Directory -Path $outFolder -Force | Out-Null
-}
-
-$bootData = '-bootdata:2#p0,e,b' + $bootEtfs + '#pEF,e,b' + $efiImage
-& $oscdimg -m -o -u2 -udfver102 $bootData $mediaOut $OutputIso
-if ($LASTEXITCODE -ne 0) { throw "oscdimg failed with exit code $LASTEXITCODE." }
-
-$hash = Get-FileHash -LiteralPath $OutputIso -Algorithm SHA256
-$manifest = [pscustomobject]@{
-    Project = 'KRB-W10-PE'
-    BuiltAtUtc = (Get-Date).ToUniversalTime().ToString('o')
-    SourceMediaPath = $source
-    ImageFile = Split-Path -Leaf $imagePath
-    SelectedImageIndex = $ImageIndex
-    OutputIso = (Resolve-Path -LiteralPath $OutputIso).Path
-    Sha256 = $hash.Hash
-    BuildNote = 'Baseline copy of supplied installation media. No custom WinPE installer injection or component servicing is performed by this script.'
-}
-$manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath ($OutputIso + '.manifest.json') -Encoding UTF8
-Write-Host "ISO created: $OutputIso"
-Write-Host "SHA256: $($hash.Hash)"
