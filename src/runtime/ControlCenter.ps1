@@ -28,6 +28,8 @@ if (-not ('Krb.CcNative' -as [type])) {
 [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 [System.Runtime.InteropServices.DllImport("gdi32.dll")] public static extern int AddFontResourceEx(string file, uint flags, System.IntPtr reserved);
 [System.Runtime.InteropServices.DllImport("gdi32.dll")] public static extern bool RemoveFontResourceEx(string file, uint flags, System.IntPtr reserved);
+[System.Runtime.InteropServices.DllImport("uxtheme.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] public static extern int SetWindowTheme(System.IntPtr hWnd, string appName, string idList);
+[System.Runtime.InteropServices.DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(System.IntPtr hwnd, int attribute, ref int value, int size);
 '@
 }
 [void][Krb.CcNative]::SetProcessDPIAware()
@@ -89,6 +91,20 @@ function Get-CcColor {
     $p = $script:Palette
     $hex = @{ background = $p.background; surface = $p.surface; text = $p.ivory; muted = '#B8B4AA'; accent = $p.saffron; onAccent = $p.background; calm = $p.accent }[$Role]
     return [System.Drawing.ColorTranslator]::FromHtml($hex)
+}
+
+# Dark title bar (Windows 10 2004 and later) and dark scroll bars, except in high contrast.
+function Set-CcDarkTheme {
+    param($Control)
+    if ($script:HighContrast) { return }
+    $Control.Add_HandleCreated({
+            if ($this -is [System.Windows.Forms.Form]) {
+                $dark = 1
+                [void][Krb.CcNative]::DwmSetWindowAttribute($this.Handle, 20, [ref] $dark, 4)   # immersive dark mode
+            } else {
+                [void][Krb.CcNative]::SetWindowTheme($this.Handle, 'DarkMode_Explorer', [NullString]::Value)
+            }
+        })
 }
 
 function Get-CcFont {
@@ -155,7 +171,7 @@ function New-CcFlow {
         $flow.MinimumSize = New-Object System.Drawing.Size((px 640), 0)
         $flow.MaximumSize = New-Object System.Drawing.Size((px 640), 0)
     }
-    if ($Fill) { $flow.Dock = 'Fill'; $flow.AutoScroll = $true }
+    if ($Fill) { $flow.Dock = 'Fill'; $flow.AutoScroll = $true; Set-CcDarkTheme $flow }
     return $flow
 }
 
@@ -265,6 +281,14 @@ function New-CcTweaksPage {
     [void]$list.Columns.Add((T 'ccColumnState'), (px 150))
     [void]$list.Columns.Add((T 'ccColumnProfile'), (px 90))
     $list.Add_SelectedIndexChanged({ if ($this.SelectedItems.Count) { $script:Description.Text = $this.SelectedItems[0].Tag } })
+    # The last column takes the rest of the width, so no empty header space is left.
+    $list.Add_SizeChanged({
+            if ($this.Columns.Count -lt 3) { return }
+            $rest = $this.ClientSize.Width - $this.Columns[0].Width - $this.Columns[1].Width
+            if ($rest -gt (px 90)) { $this.Columns[2].Width = $rest }
+        })
+    Set-CcDarkTheme $list
+    if (-not $script:HighContrast) { Set-CcHeaderColors $list }
     $script:TweakList = $list
     $script:Description = New-CcLabel '' 9.5 -Role muted -Width 660
 
@@ -284,6 +308,25 @@ function New-CcTweaksPage {
     $table.Controls.Add($buttons, 0, 2)
     Update-CcTweakList
     return $table
+}
+
+# Windows draws list column headers white: draw them in the KRB colours.
+function Set-CcHeaderColors {
+    param($List)
+    $List.OwnerDraw = $true
+    $List.Add_DrawColumnHeader({
+            $brush = New-Object System.Drawing.SolidBrush((Get-CcColor 'surface'))
+            $_.Graphics.FillRectangle($brush, $_.Bounds)
+            $brush.Dispose()
+            $pen = New-Object System.Drawing.Pen((Get-CcColor 'calm'))
+            $_.Graphics.DrawLine($pen, $_.Bounds.Left, $_.Bounds.Bottom - 1, $_.Bounds.Right, $_.Bounds.Bottom - 1)
+            $pen.Dispose()
+            $area = New-Object System.Drawing.Rectangle(($_.Bounds.X + 6), $_.Bounds.Y, ($_.Bounds.Width - 8), $_.Bounds.Height)
+            $flags = [System.Windows.Forms.TextFormatFlags]'Left, VerticalCenter, EndEllipsis, NoPrefix'
+            [System.Windows.Forms.TextRenderer]::DrawText($_.Graphics, $_.Header.Text, $this.Font, $area, (Get-CcColor 'muted'), $flags)
+        })
+    $List.Add_DrawItem({ $_.DrawDefault = $true })
+    $List.Add_DrawSubItem({ $_.DrawDefault = $true })
 }
 
 function New-CcAppearancePage {
@@ -344,6 +387,7 @@ function New-CcAppsPage {
     $list.ForeColor = Get-CcColor 'text'
     $list.Font = Get-CcFont 10
     $list.AccessibleName = (T 'ccApps').Replace('&', '')
+    Set-CcDarkTheme $list
     $script:Apps = @(Get-KrbRemovedApps -ConfigDirectory $script:Config)
     foreach ($app in $script:Apps) {
         $text = [string] $app.title
@@ -412,6 +456,7 @@ function New-CcWindow {
     $form.MinimumSize = New-Object System.Drawing.Size([math]::Min((px 860), $area.Width), [math]::Min((px 600), $area.Height))
     $form.ClientSize = New-Object System.Drawing.Size([math]::Min((px 900), $area.Width - 16), [math]::Min((px 640), $area.Height - 40))
     $form.BackColor = Get-CcColor 'background'
+    Set-CcDarkTheme $form
     $icon = Join-Path $script:Root 'assets\icons\control-center.ico'
     if (Test-Path -LiteralPath $icon) { $form.Icon = New-Object System.Drawing.Icon($icon) }
 
