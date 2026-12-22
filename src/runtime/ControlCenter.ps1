@@ -62,6 +62,9 @@ function Remove-CcFont {
 $families = @((New-Object System.Drawing.Text.InstalledFontCollection).Families | ForEach-Object Name)
 $script:FontName = @('Poppins', 'Segoe UI', 'Nirmala UI') | Where-Object { $families -contains $_ } | Select-Object -First 1
 if (-not $script:FontName) { $script:FontName = [System.Drawing.SystemFonts]::DefaultFont.FontFamily.Name }
+# Poppins draws Devanagari digits like Latin ones; Windows' Nirmala UI draws them properly.
+$script:NepaliFontName = $script:FontName
+if ($families -contains 'Nirmala UI') { $script:NepaliFontName = 'Nirmala UI' }
 
 $graphics = [System.Drawing.Graphics]::FromHwnd([System.IntPtr]::Zero)
 $script:Dpi = $graphics.DpiX / 96.0
@@ -89,10 +92,12 @@ function Get-CcColor {
 }
 
 function Get-CcFont {
-    param([double] $Size = 10, [switch] $Bold)
+    param([double] $Size = 10, [switch] $Bold, [switch] $Nepali)
     $style = [System.Drawing.FontStyle]::Regular
     if ($Bold) { $style = [System.Drawing.FontStyle]::Bold }
-    return New-Object System.Drawing.Font($script:FontName, [single] $Size, $style)
+    $name = $script:FontName
+    if ($Nepali -or $script:Lang -eq 'ne') { $name = $script:NepaliFontName }
+    return New-Object System.Drawing.Font($name, [single] $Size, $style)
 }
 
 function Invoke-Safely {
@@ -143,8 +148,13 @@ function New-CcFlow {
     param([string] $Direction = 'TopDown', [switch] $Fill)
     $flow = New-Object System.Windows.Forms.FlowLayoutPanel
     $flow.FlowDirection = $Direction
-    $flow.WrapContents = ($Direction -ne 'TopDown')
     $flow.AutoSize = -not $Fill
+    if ($Direction -eq 'TopDown') { $flow.WrapContents = $false }
+    else {
+        # A fixed width keeps the measured height right; rows wrap only when they must.
+        $flow.MinimumSize = New-Object System.Drawing.Size((px 640), 0)
+        $flow.MaximumSize = New-Object System.Drawing.Size((px 640), 0)
+    }
     if ($Fill) { $flow.Dock = 'Fill'; $flow.AutoScroll = $true }
     return $flow
 }
@@ -172,7 +182,8 @@ function Get-CcMemoryText {
 
 function Get-CcUptimeText {
     $span = (Get-Date) - (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
-    $text = '{0} {1} {2} {3}' -f $span.Days, (T 'ccDays'), $span.Hours, (T 'ccHours')
+    if ($span.Days) { $text = '{0} {1} {2} {3}' -f $span.Days, (T 'ccDays'), $span.Hours, (T 'ccHours') }
+    else { $text = '{0} {1} {2} {3}' -f $span.Hours, (T 'ccHours'), $span.Minutes, (T 'ccMinutes') }
     return ((T 'ccUptime') -f $text)
 }
 
@@ -422,6 +433,7 @@ function New-CcWindow {
     $titles.Controls.Add($script:Title)
     $titles.Controls.Add($script:Subtitle)
     $script:DateLabel = New-CcLabel '' 10.5 -Role accent
+    $script:DateLabel.Font = Get-CcFont 11 -Nepali
     $script:DateLabel.TextAlign = 'TopRight'
     $script:LanguageButton = New-CcButton 'L' {
         Invoke-Safely {
