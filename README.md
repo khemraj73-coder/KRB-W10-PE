@@ -17,6 +17,10 @@
 
 See [docs/VISUAL-DESIGN-SYSTEM.md](docs/VISUAL-DESIGN-SYSTEM.md) and [docs/INSTALLER-EXPERIENCE.md](docs/INSTALLER-EXPERIENCE.md).
 
+## Glass Fluent Hybrid icon pack
+
+Original Glass Fluent Hybrid SVG artwork is in [`assets/icons/glass-fluent/`](assets/icons/glass-fluent/). Build multi-resolution Windows `.ico` files locally with `scripts/Build-IconPack.ps1` (requires ImageMagick). The builder only creates icon files; it does not change registry settings or Windows system files. See the icon pack README for details.
+
 ## Master implementation prompt
 
 The full implementation brief for AI coding agents is in [MASTER-PROMPT.md](MASTER-PROMPT.md). Treat it as the project source of truth.
@@ -42,4 +46,4 @@ The project uses official Windows 10 Pro 22H2 x64 media as its base. Windows ADK
 
 ## Status
 
-This repository is being initialized. A script passing static validation is not proof that a Windows ISO installs successfully. Real VM and hardware testing is required before calling a release stable.
+The Glass Fluent Hybrid SVG source icon pack and local ICO builder are committed. The wider installer and desktop-shell transformation remain in development. A script passing static validation is not proof that a Windows ISO installs successfully. Real VM and hardware testing is required before calling a release stable.
