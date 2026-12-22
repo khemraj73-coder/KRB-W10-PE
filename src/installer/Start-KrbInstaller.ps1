@@ -1022,7 +1022,6 @@ function New-KrbWindow {
     if ($Preview) {
         $width, $height = $PreviewSize -split 'x'
         $bounds = New-Object System.Drawing.Rectangle(0, 0, ([int] $width), ([int] $height))
-        $form.MaximumSize = $bounds.Size   # screenshots may be larger than this PC's screen
     }
     $form.Bounds = $bounds
     $form.KeyPreview = $true
@@ -1100,9 +1099,16 @@ catch {
 try {
     if ($RenderTo) {
         New-Item -ItemType Directory -Force -Path $RenderTo | Out-Null
+        if ($Preview) {
+            # Windows keeps a top-level window within the screen; a child window may be larger, so
+            # large screen sizes can be rendered on a small build machine.
+            $frame = New-Object System.Windows.Forms.Form
+            $frame.ShowInTaskbar = $false
+            $script:Form.TopLevel = $false
+            $frame.Controls.Add($script:Form)
+            $frame.Show()
+        }
         $script:Form.Show()
-        # Windows limits a new window to the screen; a preview may be resized larger once it exists.
-        if ($Preview) { $script:Form.Size = $script:Form.MaximumSize }
         $script:State.DiskNumber = 0
         $shots = @(
             @{ Page = 'welcome' }, @{ Page = 'check' }, @{ Page = 'edition' }, @{ Page = 'disk' }, @{ Page = 'confirm'; Typed = 'ERASE'; Ack = $true },
