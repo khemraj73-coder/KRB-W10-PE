@@ -1,0 +1,39 @@
+name: Validate project
+
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate JSON profile
+        shell: pwsh
+        run: |
+          $profile = Get-Content -Raw -Path config/profile.json | ConvertFrom-Json
+          if ($profile.project.name -ne 'KRB-W10-PE') { throw 'Unexpected project name.' }
+          if ($profile.safety.preserveDefender -ne $true) { throw 'Defender preservation must remain enabled.' }
+      - name: Parse PowerShell scripts
+        shell: pwsh
+        run: |
+          $errors = @()
+          Get-ChildItem scripts -Filter *.ps1 -Recurse | ForEach-Object {
+            $tokens = $null
+            $parseErrors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$tokens, [ref]$parseErrors) | Out-Null
+            if ($parseErrors.Count -gt 0) { $errors += "$($_.Name): $($parseErrors -join '; ')" }
+          }
+          if ($errors.Count -gt 0) { $errors | Write-Error; exit 1 }
+      - name: Verify documentation
+        shell: pwsh
+        run: |
+          $required = @('MASTER-PROMPT.md','docs/VISUAL-DESIGN-SYSTEM.md','docs/INSTALLER-EXPERIENCE.md','docs/BUILD-GUIDE.md','docs/ROADMAP.md')
+          foreach ($file in $required) { if (-not (Test-Path $file)) { throw "Missing required file: $file" } }
