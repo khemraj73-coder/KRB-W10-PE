@@ -1,0 +1,92 @@
+param([Parameter(Mandatory)] [string] $LogDir)
+$ProgressPreference = 'SilentlyContinue'
+New-Item -ItemType Directory -Force $LogDir | Out-Null
+$log = Join-Path $LogDir 'probe.log'
+function Say($m) { Write-Host $m; Add-Content -Path $log -Value $m }
+function Section($name, [scriptblock] $body) {
+    Say "=== $name"
+    try { & $body } catch { Say "ERROR in ${name}: $($_.Exception.Message)"; Say $_.ScriptStackTrace; Write-Host "::warning::$name failed: $($_.Exception.Message)" }
+}
+
+Section 'catalog' {
+    $ErrorActionPreference = 'Stop'
+    Set-Location D:\
+    curl.exe -sSL --fail -o products.cab 'https://go.microsoft.com/fwlink/?LinkId=841361'
+    Say "curl exit $LASTEXITCODE size $((Get-Item products.cab).Length)"
+    New-Item -ItemType Directory -Force catalog | Out-Null
+    Say ((expand.exe -F:* products.cab catalog) -join ' | ')
+    $xmlFile = Get-ChildItem catalog -Filter *.xml -Recurse | Select-Object -First 1
+    Say "catalog xml: $($xmlFile.FullName)"
+    [xml]$x = Get-Content $xmlFile.FullName -Raw
+    $files = @($x.MCT.Catalogs.Catalog.PublishedMedia.Files.File)
+    Say "entries: $($files.Count)"
+    $files | Where-Object { $_.FileName -like '19045*x64FRE_en-us.esd' } | ForEach-Object { "$($_.FileName) $($_.Edition) $($_.Size)" } | Sort-Object -Unique | ForEach-Object { Say $_ }
+    $script:pick = $files | Where-Object { $_.FileName -like '19045*CLIENTCONSUMER_RET_x64FRE_en-us.esd' } | Select-Object -First 1
+    Say "pick=$($script:pick.FileName) sha1=$($script:pick.Sha1) url=$($script:pick.FilePath)"
+}
+
+Section 'download' {
+    $ErrorActionPreference = 'Stop'
+    $t = Measure-Command { curl.exe -sSL --fail --retry 3 -o D:\install.esd $script:pick.FilePath }
+    Say "download exit $LASTEXITCODE in $([int]$t.TotalSeconds)s size $((Get-Item D:\install.esd).Length)"
+    Say "sha1 match: $((Get-FileHash D:\install.esd -Algorithm SHA1).Hash -eq $script:pick.Sha1)"
+}
+
+Section 'images' {
+    $ErrorActionPreference = 'Stop'
+    $imgs = Get-WindowsImage -ImagePath D:\install.esd
+    foreach ($i in $imgs) {
+        $d = Get-WindowsImage -ImagePath D:\install.esd -Index $i.ImageIndex
+        Say "$($i.ImageIndex): $($i.ImageName) | EditionId=$($d.EditionId) Arch=$($d.Architecture) Version=$($d.Version) SPBuild=$($d.SPBuild) InstallationType=$($d.InstallationType) Lang=$($d.Languages -join ',') Size=$($d.ImageSize)"
+    }
+}
+
+Section 'bootwim' {
+    $ErrorActionPreference = 'Stop'
+    New-Item -ItemType Directory -Force D:\media\sources, D:\mnt | Out-Null
+    Expand-WindowsImage -ImagePath D:\install.esd -Index 1 -ApplyPath D:\media | Out-Null
+    Export-WindowsImage -SourceImagePath D:\install.esd -SourceIndex 3 -DestinationImagePath D:\media\sources\boot-setup.wim -CompressionType fast | Out-Null
+    Mount-WindowsImage -ImagePath D:\media\sources\boot-setup.wim -Index 1 -Path D:\mnt | Out-Null
+    Say ('boot root: ' + ((Get-ChildItem D:\mnt -Force).Name -join ' '))
+    Say ('sources: ' + ((Get-ChildItem D:\mnt\sources -File).Name -join ' '))
+    foreach ($f in 'Windows\System32\winpeshl.ini','Windows\System32\startnet.cmd','Windows\System32\winpeshl.exe','Windows\System32\Narrator.exe','Windows\System32\winpe.jpg','Windows\System32\setup.bmp','Windows\System32\WindowsPowerShell\v1.0\powershell.exe','setup.exe','sources\setup.exe','sources\recovery\recenv.exe','Windows\System32\Speech_OneCore','Windows\System32\bootsect.exe','Windows\System32\bcdboot.exe','Windows\System32\diskpart.exe','Windows\System32\reagentc.exe') {
+        Say "$f exists=$(Test-Path (Join-Path D:\mnt $f))"
+    }
+    foreach ($f in 'Windows\System32\winpeshl.ini','Windows\System32\startnet.cmd') {
+        if (Test-Path "D:\mnt\$f") { Say "--- $f"; Get-Content "D:\mnt\$f" | ForEach-Object { Say "  $_" } }
+    }
+    Say ('fonts: ' + ((Get-ChildItem D:\mnt\Windows\Fonts).Name -join ' '))
+    reg load HKLM\PROBESYS D:\mnt\Windows\System32\config\SYSTEM | Out-Null
+    reg load HKLM\PROBESW D:\mnt\Windows\System32\config\SOFTWARE | Out-Null
+    Say ('Setup key: ' + ((reg query HKLM\PROBESYS\Setup) -join ' | '))
+    $cv = Get-ItemProperty 'HKLM:\PROBESW\Microsoft\Windows NT\CurrentVersion'
+    Say "boot DisplayVersion=$($cv.DisplayVersion) Build=$($cv.CurrentBuild) UBR=$($cv.UBR) EditionID=$($cv.EditionID) ProductName=$($cv.ProductName)"
+    Remove-Variable cv; [gc]::Collect(); [gc]::WaitForPendingFinalizers(); Start-Sleep 2
+    reg unload HKLM\PROBESYS | Out-Null; Say "unload sys $LASTEXITCODE"
+    reg unload HKLM\PROBESW | Out-Null; Say "unload sw $LASTEXITCODE"
+    Say ('packages: ' + ((Get-WindowsPackage -Path D:\mnt | ForEach-Object { $_.PackageName.Split('~')[0] } | Where-Object { $_ -match 'WinPE|Setup|Narrator|Speech|Font|Access' }) -join ' '))
+    Dismount-WindowsImage -Path D:\mnt -Discard | Out-Null
+    Say ('media root: ' + ((Get-ChildItem D:\media -Force).Name -join ' '))
+    Say ('media boot files: ' + ((Get-ChildItem D:\media\boot, D:\media\efi\microsoft\boot, D:\media\efi\boot -File).Name -join ' '))
+}
+
+Section 'hyperv' {
+    Say "Hyper-V module: $((Get-Module -ListAvailable Hyper-V | Select-Object -First 1).Version)"
+    Import-Module Hyper-V -ErrorAction Stop
+    $vm = New-VM -Name krbprobe -Generation 2 -MemoryStartupBytes 1GB -ErrorAction Stop
+    Say "VM created: $($vm.Name) gen=$($vm.Generation)"
+    Set-VMFirmware -VMName krbprobe -EnableSecureBoot On -SecureBootTemplate MicrosoftWindows -ErrorAction Stop
+    Set-VMProcessor -VMName krbprobe -Count 2 -ErrorAction SilentlyContinue
+    Start-VM -Name krbprobe -ErrorAction Stop
+    Start-Sleep 10
+    Say "VM state after start: $((Get-VM krbprobe).State)"
+    Stop-VM -Name krbprobe -TurnOff -Force
+    Remove-VM -Name krbprobe -Force
+}
+
+Section 'host' {
+    Say "DISM $((Get-Item $env:SystemRoot\System32\Dism.exe).VersionInfo.ProductVersion) PS $($PSVersionTable.PSVersion) pwsh=$((Get-Command pwsh -ErrorAction SilentlyContinue).Version)"
+    Say "Pester: $((Get-Module -ListAvailable Pester | ForEach-Object Version) -join ',') PSSA: $((Get-Module -ListAvailable PSScriptAnalyzer | ForEach-Object Version) -join ',')"
+    $q = Get-Command qemu-system-x86_64 -ErrorAction SilentlyContinue
+    Say "qemu preinstalled: $([bool]$q)"
+}

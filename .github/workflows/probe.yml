@@ -4,80 +4,21 @@ on:
   push:
     paths:
       - .github/workflows/probe.yml
+      - tests/integration/probe.ps1
 permissions:
-  contents: read
+  contents: write
 jobs:
   probe:
     runs-on: windows-2022
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
-      - name: Host facts
+      - uses: actions/checkout@v4
+      - name: Probe
         shell: powershell
-        run: |
-          function Say($m) { Write-Host $m; Write-Host "::notice::$m" }
-          $os = Get-CimInstance Win32_OperatingSystem
-          $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
-          $cs = Get-CimInstance Win32_ComputerSystem
-          $feat = (Get-WindowsOptionalFeature -Online | Where-Object { $_.FeatureName -match 'HypervisorPlatform|VirtualMachinePlatform|^Microsoft-Hyper-V$|Microsoft-Hyper-V-Hypervisor' } | ForEach-Object { "$($_.FeatureName)=$($_.State)" }) -join '; '
-          $drives = (Get-PSDrive -PSProvider FileSystem | ForEach-Object { "$($_.Name): free $([math]::Round($_.Free/1GB,1))GB" }) -join '; '
-          Say "OS $($os.Caption) $($os.Version); CPU $($cpu.Name) x$($cpu.NumberOfLogicalProcessors); RAM $([math]::Round($cs.TotalPhysicalMemory/1GB,1))GB; HypervisorPresent=$($cs.HypervisorPresent); VMMonitor=$($cpu.VMMonitorModeExtensions); VirtFW=$($cpu.VirtualizationFirmwareEnabled)"
-          Say "Features: $feat"
-          Say "Drives: $drives"
-          $roots = Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows Kits\Installed Roots' -ErrorAction SilentlyContinue
-          $osc = Join-Path $roots.KitsRoot10 'Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe'
-          Say "KitsRoot10=$($roots.KitsRoot10) oscdimg=$(Test-Path $osc) PS=$($PSVersionTable.PSVersion) DISM=$((Get-Item $env:SystemRoot\System32\Dism.exe).VersionInfo.ProductVersion)"
-      - name: Catalog and media layout
+        run: ./tests/integration/probe.ps1 -LogDir "$env:RUNNER_TEMP\probe"
+      - name: Publish result blob
+        if: always()
         shell: powershell
-        run: |
-          function Say($m) { Write-Host $m; Write-Host "::notice::$m" }
-          $ErrorActionPreference = 'Stop'
-          $ProgressPreference = 'SilentlyContinue'
-          Set-Location D:\
-          curl.exe -sSL -o products.cab "https://go.microsoft.com/fwlink/?LinkId=841361"
-          New-Item -ItemType Directory -Force catalog | Out-Null
-          expand.exe -F:* products.cab catalog | Out-Null
-          [xml]$x = Get-Content (Get-ChildItem catalog\*.xml | Select-Object -First 1)
-          $files = $x.MCT.Catalogs.Catalog.PublishedMedia.Files.File
-          $pick = $files | Where-Object { $_.FileName -like '19045*CLIENTCONSUMER_RET_x64FRE_en-us.esd' } | Select-Object -First 1
-          Say "ESD=$($pick.FileName) size=$($pick.Size) sha1=$($pick.Sha1)"
-          Say "URL=$($pick.FilePath)"
-          $t = Measure-Command { curl.exe -sSL -o install.esd $pick.FilePath }
-          Say "Downloaded in $([int]$t.TotalSeconds)s; sha1 ok=$((Get-FileHash install.esd -Algorithm SHA1).Hash -eq $pick.Sha1)"
-          $imgs = Get-WindowsImage -ImagePath D:\install.esd
-          Say ("Images: " + (($imgs | ForEach-Object { "$($_.ImageIndex):$($_.ImageName)" }) -join ' | '))
-          $pro = Get-WindowsImage -ImagePath D:\install.esd -Index ($imgs | Where-Object ImageName -eq 'Windows 10 Pro').ImageIndex
-          Say "Pro: EditionId=$($pro.EditionId) Arch=$($pro.Architecture) Version=$($pro.Version) SPBuild=$($pro.SPBuild) Lang=$($pro.Languages -join ',') InstallationType=$($pro.InstallationType)"
-          New-Item -ItemType Directory -Force media\sources, mnt | Out-Null
-          Expand-WindowsImage -ImagePath D:\install.esd -Index 1 -ApplyPath D:\media | Out-Null
-          Export-WindowsImage -SourceImagePath D:\install.esd -SourceIndex 3 -DestinationImagePath D:\media\sources\boot-setup.wim -CompressionType fast | Out-Null
-          Mount-WindowsImage -ImagePath D:\media\sources\boot-setup.wim -Index 1 -Path D:\mnt | Out-Null
-          Say ("boot root: " + ((Get-ChildItem D:\mnt -Force | Select-Object -ExpandProperty Name) -join ' '))
-          Say ("boot sys32 shell files: winpeshl.ini=$(Test-Path D:\mnt\Windows\System32\winpeshl.ini) startnet=$(Test-Path D:\mnt\Windows\System32\startnet.cmd) narrator=$(Test-Path D:\mnt\Windows\System32\Narrator.exe) winpe.jpg=$(Test-Path D:\mnt\Windows\System32\winpe.jpg) powershell=$(Test-Path D:\mnt\Windows\System32\WindowsPowerShell\v1.0\powershell.exe) setup.exe(root)=$(Test-Path D:\mnt\setup.exe) sources\setup.exe=$(Test-Path D:\mnt\sources\setup.exe)")
-          if (Test-Path D:\mnt\Windows\System32\winpeshl.ini) { Say ("winpeshl.ini: " + ((Get-Content D:\mnt\Windows\System32\winpeshl.ini) -join ' / ')) }
-          Say ("sources jpg/bmp: " + ((Get-ChildItem D:\mnt\sources -Include *.bmp,*.jpg,*.png -Recurse | Select-Object -ExpandProperty Name) -join ' '))
-          Say ("fonts: " + ((Get-ChildItem D:\mnt\Windows\Fonts -Filter *.ttf | Select-Object -ExpandProperty Name) -join ' '))
-          reg load HKLM\PROBE D:\mnt\Windows\System32\config\SYSTEM | Out-Null
-          Say "Setup CmdLine=$((Get-ItemProperty HKLM:\PROBE\Setup).CmdLine)"
-          reg load HKLM\PROBESW D:\mnt\Windows\System32\config\SOFTWARE | Out-Null
-          $cv = Get-ItemProperty 'HKLM:\PROBESW\Microsoft\Windows NT\CurrentVersion'
-          Say "boot.wim DisplayVersion=$($cv.DisplayVersion) Build=$($cv.CurrentBuild) UBR=$($cv.UBR) EditionID=$($cv.EditionID)"
-          [gc]::Collect(); Start-Sleep 2
-          reg unload HKLM\PROBE | Out-Null; reg unload HKLM\PROBESW | Out-Null
-          Say ("WinPE packages: " + ((Get-WindowsPackage -Path D:\mnt | Where-Object PackageName -like 'WinPE*' | ForEach-Object { $_.PackageName.Split('~')[0] }) -join ' '))
-          Dismount-WindowsImage -Path D:\mnt -Discard | Out-Null
-          Say ("media root: " + ((Get-ChildItem D:\media -Force | Select-Object -ExpandProperty Name) -join ' '))
-          Say ("media efi/boot: " + ((Get-ChildItem D:\media\efi\microsoft\boot, D:\media\boot -File | Select-Object -ExpandProperty Name) -join ' '))
-      - name: QEMU availability
-        shell: powershell
-        continue-on-error: true
-        run: |
-          function Say($m) { Write-Host $m; Write-Host "::notice::$m" }
-          choco install qemu -y --no-progress | Out-Host
-          $q = 'C:\Program Files\qemu\qemu-system-x86_64.exe'
-          Say "qemu=$(Test-Path $q) $((& $q --version | Select-Object -First 1))"
-          Say "accel: $((& $q -accel help) -join ' ')"
-          Say ("firmware: " + ((Get-ChildItem 'C:\Program Files\qemu\share' -Filter 'edk2*' | Select-Object -ExpandProperty Name) -join ' '))
-          $p = Start-Process $q -ArgumentList '-accel whpx -m 512 -display none -S -monitor none' -PassThru -RedirectStandardError err.txt
-          Start-Sleep 8
-          Say "whpx start: exited=$($p.HasExited) $((Get-Content err.txt -ErrorAction SilentlyContinue) -join ' ')"
-          if (-not $p.HasExited) { $p.Kill() }
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./tests/integration/Publish-ResultBlob.ps1 -Path "$env:RUNNER_TEMP\probe" -Label probe
