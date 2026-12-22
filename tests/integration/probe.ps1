@@ -13,9 +13,15 @@ Section 'catalog' {
     Set-Location D:\
     curl.exe -sSL --fail -o products.cab 'https://go.microsoft.com/fwlink/?LinkId=841361'
     Say "curl exit $LASTEXITCODE size $((Get-Item products.cab).Length)"
-    New-Item -ItemType Directory -Force catalog | Out-Null
-    Say ((expand.exe -F:* products.cab catalog) -join ' | ')
-    $xmlFile = Get-ChildItem catalog -Filter *.xml -Recurse | Select-Object -First 1
+    New-Item -ItemType Directory -Force D:\catalog | Out-Null
+    Say ((expand.exe D:\products.cab -F:* D:\catalog) -join ' | ')
+    Say ('extracted: ' + ((Get-ChildItem D:\catalog -Recurse -File | ForEach-Object { "$($_.FullName) $($_.Length)" }) -join ' ; '))
+    $xmlFile = Get-ChildItem D:\catalog -Filter *.xml -Recurse | Select-Object -First 1
+    if (-not $xmlFile) {
+        $inner = Get-ChildItem D:\catalog -Filter *.cab -Recurse | Select-Object -First 1
+        Say ((expand.exe $inner.FullName -F:* D:\catalog) -join ' | ')
+        $xmlFile = Get-ChildItem D:\catalog -Filter *.xml -Recurse | Select-Object -First 1
+    }
     Say "catalog xml: $($xmlFile.FullName)"
     [xml]$x = Get-Content $xmlFile.FullName -Raw
     $files = @($x.MCT.Catalogs.Catalog.PublishedMedia.Files.File)
@@ -68,6 +74,20 @@ Section 'bootwim' {
     Dismount-WindowsImage -Path D:\mnt -Discard | Out-Null
     Say ('media root: ' + ((Get-ChildItem D:\media -Force).Name -join ' '))
     Say ('media boot files: ' + ((Get-ChildItem D:\media\boot, D:\media\efi\microsoft\boot, D:\media\efi\boot -File).Name -join ' '))
+}
+
+Section 'hyperv-wmi' {
+    $ms = Get-CimInstance -Namespace root\virtualization\v2 -ClassName Msvm_VirtualSystemManagementService
+    Say "VSMS: $([bool]$ms)"
+    $vm = New-VM -Name krbprobe2 -Generation 2 -MemoryStartupBytes 1GB
+    Start-VM krbprobe2; Start-Sleep 8
+    $cs = Get-CimInstance -Namespace root\virtualization\v2 -ClassName Msvm_ComputerSystem -Filter "ElementName='krbprobe2'"
+    $vssd = Get-CimAssociatedInstance -InputObject $cs -ResultClassName Msvm_VirtualSystemSettingData | Where-Object VirtualSystemType -like '*Realized'
+    $r = Invoke-CimMethod -InputObject $ms -MethodName GetVirtualSystemThumbnailImage -Arguments @{ TargetSystem = $vssd; WidthPixels = [uint16]1024; HeightPixels = [uint16]768 }
+    Say "thumbnail rc=$($r.ReturnValue) bytes=$($r.ImageData.Length)"
+    $kb = Get-CimAssociatedInstance -InputObject $cs -ResultClassName Msvm_Keyboard
+    Say "keyboard: $([bool]$kb) $(if ($kb) { (Invoke-CimMethod -InputObject $kb -MethodName TypeKey -Arguments @{ keyCode = [uint32]13 }).ReturnValue })"
+    Stop-VM krbprobe2 -TurnOff -Force; Remove-VM krbprobe2 -Force
 }
 
 Section 'hyperv' {
