@@ -16,8 +16,42 @@ $script:MsrSizeMB = 16
 $script:BiosSystemSizeMB = 500
 $script:RecoverySizeMB = 1024
 $script:ConfirmationWord = 'ERASE'
+$script:DefaultTimeZone = 'Nepal Standard Time'   # Kathmandu, UTC+05:45
+# Offered only when Windows PE cannot list the time zones itself.
+$script:CommonTimeZones = [ordered]@{
+    'Pacific Standard Time'     = '(UTC-08:00) Pacific Time (US & Canada)'
+    'Mountain Standard Time'    = '(UTC-07:00) Mountain Time (US & Canada)'
+    'Central Standard Time'     = '(UTC-06:00) Central Time (US & Canada)'
+    'Eastern Standard Time'     = '(UTC-05:00) Eastern Time (US & Canada)'
+    'UTC'                       = '(UTC) Coordinated Universal Time'
+    'GMT Standard Time'         = '(UTC+00:00) Dublin, Edinburgh, Lisbon, London'
+    'W. Europe Standard Time'   = '(UTC+01:00) Amsterdam, Berlin, Bern, Rome, Stockholm, Vienna'
+    'Arab Standard Time'        = '(UTC+03:00) Kuwait, Riyadh'
+    'Arabian Standard Time'     = '(UTC+04:00) Abu Dhabi, Muscat'
+    'India Standard Time'       = '(UTC+05:30) Chennai, Kolkata, Mumbai, New Delhi'
+    'Nepal Standard Time'       = '(UTC+05:45) Kathmandu'
+    'China Standard Time'       = '(UTC+08:00) Beijing, Chongqing, Hong Kong, Urumqi'
+    'Singapore Standard Time'   = '(UTC+08:00) Kuala Lumpur, Singapore'
+    'Tokyo Standard Time'       = '(UTC+09:00) Osaka, Sapporo, Tokyo'
+    'Korea Standard Time'       = '(UTC+09:00) Seoul'
+    'AUS Eastern Standard Time' = '(UTC+10:00) Canberra, Melbourne, Sydney'
+    'New Zealand Standard Time' = '(UTC+12:00) Auckland, Wellington'
+}
 
 function Get-KrbConfirmationWord { return $script:ConfirmationWord }
+
+function Get-KrbDefaultTimeZone { return $script:DefaultTimeZone }
+
+# Time zones to choose from (Id and Name), ordered by offset. Nepal is always offered.
+function Get-KrbTimeZoneChoices {
+    param([AllowEmptyCollection()] [object[]] $SystemZones)
+    if (-not $PSBoundParameters.ContainsKey('SystemZones')) {
+        try { $SystemZones = @([System.TimeZoneInfo]::GetSystemTimeZones()) } catch { $SystemZones = @() }
+    }
+    $choices = @($SystemZones | ForEach-Object { [pscustomobject]@{ Id = $_.Id; Name = $_.DisplayName } })
+    if (@($choices | ForEach-Object { $_.Id }) -contains $script:DefaultTimeZone) { return $choices }
+    return @($script:CommonTimeZones.Keys | ForEach-Object { [pscustomobject]@{ Id = $_; Name = $script:CommonTimeZones[$_] } })
+}
 
 # ------------------------------------------------------------------------------------------ installation source
 
@@ -214,11 +248,13 @@ function New-KrbUnattend {
         [ValidateSet('UEFI', 'BIOS')] [string] $Firmware = 'UEFI',
         [string] $ProductKey,
         [string] $InputLocale = '0409:00000409',
+        [string] $TimeZone = $script:DefaultTimeZone,
         [string] $InstallRoot = '%ProgramFiles%\KRB'
     )
     if ($null -ne $DiskNumber -and $null -eq $ImageIndex) { throw 'Erasing a disk requires a selected image.' }
     if ($ProductKey -and -not (Test-KrbProductKeyFormat $ProductKey)) { throw 'The product key format is not valid (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX).' }
     if ($InputLocale -notmatch '^[0-9a-fA-F]{4}:[0-9a-fA-F]{8}(;[0-9a-fA-F]{4}:[0-9a-fA-F]{8})*$') { throw "Invalid input locale '$InputLocale'" }
+    if ($TimeZone -notmatch '^[A-Za-z0-9 .()+-]{1,64}$') { throw "Invalid time zone '$TimeZone'" }
 
     $passes = @()
 
@@ -261,7 +297,8 @@ $(New-KrbComponent 'Microsoft-Windows-Setup' $setup)
 "@
     }
 
-    $command = 'cmd /c powershell.exe -NoProfile -ExecutionPolicy Bypass -File "{0}\runtime\Invoke-KrbSpecialize.ps1" -TweakProfile {1}' -f $InstallRoot, $TweakProfile
+    # Hidden: otherwise a console window with KRB's log lines shows during "Getting ready".
+    $command = 'cmd /c powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "{0}\runtime\Invoke-KrbSpecialize.ps1" -TweakProfile {1}' -f $InstallRoot, $TweakProfile
     $deployment = New-KrbComponent 'Microsoft-Windows-Deployment' @"
       <RunSynchronous>
         <RunSynchronousCommand wcm:action="add">
@@ -271,9 +308,12 @@ $(New-KrbComponent 'Microsoft-Windows-Setup' $setup)
         </RunSynchronousCommand>
       </RunSynchronous>
 "@
+    # The person installing picks the time zone in the KRB installer; Nepal unless they change it.
+    $clock = New-KrbComponent 'Microsoft-Windows-Shell-Setup' "      <TimeZone>$(ConvertTo-KrbXmlText $TimeZone)</TimeZone>"
     $passes += @"
   <settings pass="specialize">
 $deployment
+$clock
   </settings>
 "@
 
@@ -329,4 +369,4 @@ function Format-KrbExitCode {
 
 Export-ModuleMember -Function Get-KrbConfirmationWord, Find-KrbInstallSource, ConvertTo-KrbDisk, Get-KrbDiskInventory,
     Get-KrbDiskEligibility, Test-KrbSameDisk, Test-KrbEraseConfirmation, Test-KrbProductKeyFormat, Get-KrbPartitionPlan,
-    New-KrbUnattend, Get-KrbSetupErrorSummary, Format-KrbExitCode
+    Get-KrbDefaultTimeZone, Get-KrbTimeZoneChoices, New-KrbUnattend, Get-KrbSetupErrorSummary, Format-KrbExitCode

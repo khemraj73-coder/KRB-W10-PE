@@ -42,6 +42,33 @@ if (-not ('Krb.InstallerNative' -as [type])) {
 [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
 [System.Runtime.InteropServices.DllImport("gdi32.dll")] public static extern int AddFontResourceEx(string file, uint flags, System.IntPtr reserved);
 [System.Runtime.InteropServices.DllImport("gdi32.dll")] public static extern bool RemoveFontResourceEx(string file, uint flags, System.IntPtr reserved);
+[System.Runtime.InteropServices.DllImport("uxtheme.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] public static extern int SetWindowTheme(System.IntPtr hWnd, string appName, string idList);
+'@
+}
+if (-not ('Krb.DarkComboBox' -as [type])) {
+    Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition @'
+using System.Drawing;
+using System.Windows.Forms;
+namespace Krb {
+    // A drop-down list whose button matches the dark theme: Windows draws it in light system colours.
+    public class DarkComboBox : ComboBox {
+        public Color Button = Color.Black;
+        public Color Arrow = Color.White;
+        public Color Border = Color.Gray;
+        protected override void WndProc(ref Message m) {
+            base.WndProc(ref m);
+            if (m.Msg != 0x000F || !IsHandleCreated) return;   // WM_PAINT
+            int width = SystemInformation.VerticalScrollBarWidth + 1;
+            Rectangle area = new Rectangle(Width - width - 1, 1, width, Height - 2);
+            int x = area.Left + area.Width / 2, y = area.Top + area.Height / 2;
+            using (Graphics g = Graphics.FromHwnd(Handle)) {
+                using (Brush b = new SolidBrush(Button)) g.FillRectangle(b, area);
+                using (Brush b = new SolidBrush(Arrow)) g.FillPolygon(b, new Point[] { new Point(x - 4, y - 2), new Point(x + 5, y - 2), new Point(x, y + 3) });
+                using (Pen p = new Pen(Border)) g.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
+            }
+        }
+    }
+}
 '@
 }
 [void][Krb.InstallerNative]::SetProcessDPIAware()
@@ -88,6 +115,7 @@ $script:State = @{
     TweakProfile = 'standard'
     ProductKey   = ''
     Keyboard     = '0409:00000409'
+    TimeZone     = Get-KrbDefaultTimeZone
     Mode         = 'erase'
     DiskNumber   = $null
     Acknowledged = $false
@@ -245,10 +273,68 @@ function New-KrbList {
     $list.BackColor = Get-KrbColor 'surface'
     $list.ForeColor = Get-KrbColor 'text'
     $list.IntegralHeight = $false
+    Set-KrbItemColors $list
     $list.HorizontalScrollbar = $true
     foreach ($item in $Items) { [void]$list.Items.Add($item) }
+    $list.HorizontalExtent = (Get-KrbTextWidth -Items $Items -Font $list.Font) + (px 8)
+    Set-KrbDarkScrollBars $list
     if ($Selected -ge 0 -and $Selected -lt $list.Items.Count) { $list.SelectedIndex = $Selected }
     return $list
+}
+
+function New-KrbCombo {
+    param([string] $Name, [string[]] $Items, [int] $Selected = 0, [int] $Width)
+    $combo = New-Object Krb.DarkComboBox
+    $combo.DropDownStyle = 'DropDownList'
+    $combo.FlatStyle = 'Flat'
+    $combo.Font = Get-KrbFont 10.5
+    $combo.Width = $Width
+    $combo.BackColor = Get-KrbColor 'surface'
+    $combo.ForeColor = Get-KrbColor 'text'
+    $combo.Button = $combo.BackColor
+    $combo.Arrow = $combo.ForeColor
+    $combo.Border = Get-KrbColor 'calm'
+    $combo.AccessibleName = $Name.Replace('&', '')
+    Set-KrbItemColors $combo
+    foreach ($item in $Items) { [void]$combo.Items.Add($item) }
+    # Ten items at most; long names stay readable in the open list.
+    $combo.IntegralHeight = $false
+    $combo.DropDownHeight = $combo.ItemHeight * [math]::Min($Items.Count, 10) + 2
+    $widest = (Get-KrbTextWidth -Items $Items -Font $combo.Font) + [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth + (px 8)
+    $combo.DropDownWidth = [math]::Max($Width, [math]::Min($widest, $script:ContentWidth))
+    Set-KrbDarkScrollBars $combo
+    if ($Selected -ge 0 -and $Selected -lt $combo.Items.Count) { $combo.SelectedIndex = $Selected }
+    return $combo
+}
+
+function Get-KrbTextWidth {
+    param([string[]] $Items, $Font)
+    $widest = 0
+    foreach ($item in $Items) { $widest = [math]::Max($widest, [System.Windows.Forms.TextRenderer]::MeasureText($item, $Font).Width) }
+    return $widest
+}
+
+# Draws list and drop-down items in the KRB colours, with the selection in saffron.
+function Set-KrbItemColors {
+    param($Control)
+    $Control.DrawMode = 'OwnerDrawFixed'
+    $Control.ItemHeight = [System.Windows.Forms.TextRenderer]::MeasureText('Ag', $Control.Font).Height + (px 2)
+    $Control.Add_DrawItem({
+            if ($_.Index -lt 0) { return }
+            $back = Get-KrbColor 'surface'; $fore = Get-KrbColor 'text'
+            if ($_.State -band [System.Windows.Forms.DrawItemState]::Selected) { $back = Get-KrbColor 'accent'; $fore = Get-KrbColor 'onAccent' }
+            $brush = New-Object System.Drawing.SolidBrush($back)
+            $_.Graphics.FillRectangle($brush, $_.Bounds)
+            $brush.Dispose()
+            $flags = [System.Windows.Forms.TextFormatFlags]'Left, VerticalCenter, NoPrefix'
+            [System.Windows.Forms.TextRenderer]::DrawText($_.Graphics, [string] $this.Items[$_.Index], $this.Font, $_.Bounds, $fore, $flags)
+        })
+}
+
+# Dark scroll bars where Windows has them (Windows PE keeps light ones).
+function Set-KrbDarkScrollBars {
+    param($Control)
+    $Control.Add_HandleCreated({ [void][Krb.InstallerNative]::SetWindowTheme($this.Handle, 'DarkMode_Explorer', [NullString]::Value) })
 }
 
 function Add-KrbContent { param($Control) $script:Content.Controls.Add($Control) }
@@ -287,6 +373,8 @@ function Initialize-KrbData {
         $script:State.Disks = @(Get-KrbDiskInventory -MediaRoot $mediaRoot)
         foreach ($d in $script:State.Disks) { Write-KrbLog ("Disk {0}: {1} {2} {3} media={4}" -f $d.Number, $d.Name, (Format-KrbSize $d.SizeBytes), $d.BusType, $d.IsMediaDisk) }
     }
+    $script:TimeZones = @(Get-KrbTimeZoneChoices)
+    Write-KrbLog "Time zones offered: $($script:TimeZones.Count)"
     $pro = @($script:State.Images | Where-Object { $_.EditionId -eq 'Professional' })
     if ($pro.Count) { $script:State.ImageIndex = $pro[0].Index }
     elseif ($script:State.Images.Count) { $script:State.ImageIndex = $script:State.Images[0].Index }
@@ -440,25 +528,39 @@ function Add-KrbEditionPage {
     Add-KrbContent $key
     Add-KrbContent (New-KrbLabel (T 'productKeyHint') 9 -Role muted)
 
-    Add-KrbContent (New-KrbLabel (T 'keyboardLabel') 10.5 -Top 8 -Bottom 0)
-    $combo = New-Object System.Windows.Forms.ComboBox
-    $combo.DropDownStyle = 'DropDownList'
-    $combo.Font = Get-KrbFont 10.5
-    $combo.Width = [math]::Min((px 360), $script:ContentWidth)
-    $combo.BackColor = Get-KrbColor 'surface'
-    $combo.ForeColor = Get-KrbColor 'text'
-    $combo.FlatStyle = 'Flat'
-    $combo.AccessibleName = (T 'keyboardLabel').Replace('&', '')
+    # Keyboard and time zone side by side when there is room, so the page fits on 800x600.
+    $columns = 1
+    if ($script:ContentWidth -ge (px 500)) { $columns = 2 }
+    $fieldWidth = [math]::Min((px 360), [int](($script:ContentWidth - (px 24)) / $columns))
     $script:KeyboardChoices = @(
         @{ Text = 'English (US)'; Value = '0409:00000409' }
         @{ Text = 'English (US) + Nepali'; Value = '0409:00000409;0461:00000461' }
         @{ Text = 'English (United Kingdom)'; Value = '0809:00000809' }
         @{ Text = 'English (India)'; Value = '4009:00004009' }
     )
-    foreach ($k in $script:KeyboardChoices) { [void]$combo.Items.Add($k.Text) }
-    for ($i = 0; $i -lt $script:KeyboardChoices.Count; $i++) { if ($script:KeyboardChoices[$i].Value -eq $script:State.Keyboard) { $combo.SelectedIndex = $i } }
-    $combo.Add_SelectedIndexChanged({ $script:State.Keyboard = $script:KeyboardChoices[$this.SelectedIndex].Value })
-    Add-KrbContent $combo
+    $selectedKeyboard = 0
+    for ($i = 0; $i -lt $script:KeyboardChoices.Count; $i++) { if ($script:KeyboardChoices[$i].Value -eq $script:State.Keyboard) { $selectedKeyboard = $i } }
+    $keyboard = New-KrbCombo -Name (T 'keyboardLabel') -Items @($script:KeyboardChoices | ForEach-Object { $_.Text }) -Selected $selectedKeyboard -Width $fieldWidth
+    $keyboard.Add_SelectedIndexChanged({ $script:State.Keyboard = $script:KeyboardChoices[$this.SelectedIndex].Value })
+    $selectedZone = 0
+    for ($i = 0; $i -lt $script:TimeZones.Count; $i++) { if ($script:TimeZones[$i].Id -eq $script:State.TimeZone) { $selectedZone = $i } }
+    $zone = New-KrbCombo -Name (T 'timeZoneLabel') -Items @($script:TimeZones | ForEach-Object { $_.Name }) -Selected $selectedZone -Width $fieldWidth
+    $zone.Add_SelectedIndexChanged({ $script:State.TimeZone = $script:TimeZones[$this.SelectedIndex].Id })
+
+    $fields = New-Object System.Windows.Forms.TableLayoutPanel
+    $fields.AutoSize = $true
+    $fields.AutoSizeMode = 'GrowAndShrink'
+    $fields.Margin = New-Object System.Windows.Forms.Padding(0)
+    $fields.ColumnCount = $columns
+    $fields.RowCount = 4 / $columns
+    # Label then box, in tab order: Alt plus the label's letter moves to its box.
+    $controls = @((New-KrbLabel (T 'keyboardLabel') 10.5 -Top 8 -Bottom 0), $keyboard, (New-KrbLabel (T 'timeZoneLabel') 10.5 -Top 8 -Bottom 0), $zone)
+    for ($i = 0; $i -lt $controls.Count; $i++) {
+        if ($controls[$i] -is [System.Windows.Forms.Label]) { $controls[$i].MaximumSize = New-Object System.Drawing.Size($fieldWidth, 0) }
+        if ($columns -eq 2) { $fields.Controls.Add($controls[$i], [int][math]::Floor($i / 2), $i % 2) }
+        else { $fields.Controls.Add($controls[$i], 0, $i) }
+    }
+    Add-KrbContent $fields
 
     $next = New-KrbButton (T 'next') {
         Invoke-Safely {
@@ -527,7 +629,8 @@ function Add-KrbConfirmPage {
     $image = @($script:State.Images | Where-Object { $_.Index -eq $script:State.ImageIndex }) | Select-Object -First 1
     $profileText = @{ standard = 'Standard'; lite = 'Lite' }[$script:State.TweakProfile]
     Add-KrbContent (New-KrbLabel ('{0}: {1}' -f (T 'summaryEdition'), $(if ($image) { $image.Name })) 11)
-    Add-KrbContent (New-KrbLabel ('{0}: {1}' -f (T 'summaryProfile'), $profileText) 11)
+    $zoneName = @($script:TimeZones | Where-Object { $_.Id -eq $script:State.TimeZone } | ForEach-Object { $_.Name }) | Select-Object -First 1
+    Add-KrbContent (New-KrbLabel ('{0}: {1}   |   {2}: {3}' -f (T 'summaryProfile'), $profileText, (T 'summaryTimeZone'), $zoneName) 11)
     $focus = $null
     if ($script:State.Mode -eq 'erase') {
         $disk = Get-KrbSelectedDisk
@@ -601,8 +704,9 @@ function Add-KrbFailPage {
         $box = New-Object System.Windows.Forms.TextBox
         $box.Multiline = $true
         $box.ReadOnly = $true
-        $box.ScrollBars = 'Both'
-        $box.WordWrap = $false
+        $box.ScrollBars = 'Vertical'
+        $box.WordWrap = $true
+        Set-KrbDarkScrollBars $box
         $box.Width = $script:ContentWidth
         $box.Height = px 160
         $box.Font = New-Object System.Drawing.Font('Consolas', 9)
@@ -705,7 +809,7 @@ function Start-KrbInstallation {
     if ($erase -and -not (Test-KrbEraseConfirmation -Acknowledged $script:State.Acknowledged -Typed $script:State.Typed)) { return }
     Set-KrbProgress 'stepVerify' 'running'
 
-    $arguments = @{ TweakProfile = $script:State.TweakProfile; ImageIndex = $script:State.ImageIndex; InputLocale = $script:State.Keyboard; Firmware = $script:State.Firmware; ProductKey = $script:State.ProductKey.Trim() }
+    $arguments = @{ TweakProfile = $script:State.TweakProfile; ImageIndex = $script:State.ImageIndex; InputLocale = $script:State.Keyboard; TimeZone = $script:State.TimeZone; Firmware = $script:State.Firmware; ProductKey = $script:State.ProductKey.Trim() }
     if ($erase) {
         $expected = Get-KrbSelectedDisk
         if (-not $Preview) {
@@ -929,6 +1033,7 @@ function New-KrbWindow {
     $script:Content.WrapContents = $false
     $script:Content.AutoScroll = $true
     $script:Content.Padding = New-Object System.Windows.Forms.Padding(36, 8, 24, 8)
+    Set-KrbDarkScrollBars $script:Content
 
     $script:Footer = New-Object System.Windows.Forms.TableLayoutPanel
     $script:Footer.Dock = 'Bottom'
@@ -970,6 +1075,9 @@ function New-KrbWindow {
 
     $form.Add_KeyDown({
             if ($_.KeyCode -eq 'Escape') {
+                # Escape first closes an open drop-down list.
+                $active = $script:Form.ActiveControl
+                if ($active -is [System.Windows.Forms.ComboBox] -and $active.DroppedDown) { return }
                 $previous = @{ check = 'welcome'; edition = 'check'; disk = 'edition'; confirm = 'disk' }[$script:State.Page]
                 if ($previous) { $_.Handled = $true; Invoke-Safely { Show-KrbPage $previous } }
             }

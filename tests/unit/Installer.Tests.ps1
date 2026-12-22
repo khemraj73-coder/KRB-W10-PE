@@ -111,6 +111,29 @@ Describe 'Answer files' {
         { New-KrbUnattend -ImageIndex 1 -ProductKey 'not-a-key' } | Should -Throw
         { New-KrbUnattend -InputLocale 'en-US' } | Should -Throw
     }
+
+    It 'sets Nepal time unless another zone is chosen' {
+        $zone = "//u:settings[@pass='specialize']/u:component[@name='Microsoft-Windows-Shell-Setup']/u:TimeZone"
+        Get-NodeText (Get-Unattend (New-KrbUnattend)) $zone | Should -Be 'Nepal Standard Time'
+        Get-NodeText (Get-Unattend (New-KrbUnattend -ImageIndex 1 -TimeZone 'W. Europe Standard Time')) $zone | Should -Be 'W. Europe Standard Time'
+        { New-KrbUnattend -TimeZone 'x</TimeZone>' } | Should -Throw
+    }
+}
+
+Describe 'Time zones' {
+    It 'offers the zones Windows knows, Nepal among them' {
+        $zones = @(Get-KrbTimeZoneChoices)
+        @($zones | Where-Object { $_.Id -eq 'Nepal Standard Time' }).Count | Should -Be 1
+    }
+
+    It 'falls back to common zones when Windows PE cannot list them' {
+        $partial = @([pscustomobject]@{ Id = 'UTC'; DisplayName = '(UTC) Coordinated Universal Time' })
+        foreach ($systemZones in @(, @()) + @(, $partial)) {
+            $zones = @(Get-KrbTimeZoneChoices -SystemZones $systemZones)
+            $zones.Count | Should -BeGreaterThan 10
+            @($zones | ForEach-Object Id) | Should -Contain 'Nepal Standard Time'
+        }
+    }
 }
 
 Describe 'Installation source' {

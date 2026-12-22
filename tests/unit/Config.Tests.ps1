@@ -21,6 +21,12 @@ Describe 'Configuration files' {
         Test-Json -Json $json -SchemaFile (Join-Path $script:ConfigDir "schema\$Name.schema.json") | Should -BeTrue
     }
 
+    It 'has every interface text in both English and Nepali' {
+        $strings = Read-Utf8 (Join-Path $script:ConfigDir 'strings.json') | ConvertFrom-Json
+        $english = @($strings.en.PSObject.Properties | ForEach-Object Name | Sort-Object)
+        @($strings.ne.PSObject.Properties | ForEach-Object Name | Sort-Object) | Should -Be $english
+    }
+
     It 'keeps the project safety settings' {
         $settings = Read-Utf8 (Join-Path $script:ConfigDir 'profile.json') | ConvertFrom-Json
         $settings.safety.preserveDefender | Should -BeTrue
