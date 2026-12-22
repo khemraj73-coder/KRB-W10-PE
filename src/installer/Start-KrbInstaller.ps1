@@ -40,6 +40,7 @@ if (-not ('Krb.InstallerNative' -as [type])) {
 [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr hWnd, int nCmdShow);
 [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr hWnd);
 [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetWindowPos(System.IntPtr hWnd, System.IntPtr after, int x, int y, int width, int height, uint flags);
 [System.Runtime.InteropServices.DllImport("gdi32.dll")] public static extern int AddFontResourceEx(string file, uint flags, System.IntPtr reserved);
 [System.Runtime.InteropServices.DllImport("gdi32.dll")] public static extern bool RemoveFontResourceEx(string file, uint flags, System.IntPtr reserved);
 [System.Runtime.InteropServices.DllImport("uxtheme.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] public static extern int SetWindowTheme(System.IntPtr hWnd, string appName, string idList);
@@ -1099,16 +1100,13 @@ catch {
 try {
     if ($RenderTo) {
         New-Item -ItemType Directory -Force -Path $RenderTo | Out-Null
-        if ($Preview) {
-            # Windows keeps a top-level window within the screen; a child window may be larger, so
-            # large screen sizes can be rendered on a small build machine.
-            $frame = New-Object System.Windows.Forms.Form
-            $frame.ShowInTaskbar = $false
-            $script:Form.TopLevel = $false
-            $frame.Controls.Add($script:Form)
-            $frame.Show()
-        }
         $script:Form.Show()
+        if ($Preview) {
+            # Windows limits a window to the screen size; SWP_NOSENDCHANGING skips that limit, so
+            # large screen sizes can be rendered on a small build machine.
+            $width, $height = $PreviewSize -split 'x'
+            [void][Krb.InstallerNative]::SetWindowPos($script:Form.Handle, [System.IntPtr]::Zero, 0, 0, [int] $width, [int] $height, 0x0416)
+        }
         $script:State.DiskNumber = 0
         $shots = @(
             @{ Page = 'welcome' }, @{ Page = 'check' }, @{ Page = 'edition' }, @{ Page = 'disk' }, @{ Page = 'confirm'; Typed = 'ERASE'; Ack = $true },
