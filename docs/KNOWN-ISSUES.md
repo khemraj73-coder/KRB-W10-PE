@@ -4,7 +4,9 @@
 
 - The finished ISO has not yet been booted or installed in a virtual machine or on a PC. Test it in
   a VM (UEFI and BIOS) before using it on a real computer, and back up first.
-- The automated tests run on Windows Server 2022, not on Windows 10 Pro.
+- The automated tests run on Windows Server 2022, not on Windows 10 Pro. They render the
+  installer and Control Center screens, apply and roll back the settings and run the setup-time
+  scripts, but they do not build an ISO from real media.
 
 ## Installation
 
@@ -17,6 +19,8 @@
   (KB5053484) can convert the finished ISO; this has not been tried with KRB media. Do not turn
   Secure Boot off to work around it.
 - `-UpdatesPath` adds update packages to Windows, not to the Windows PE boot image.
+- In the installer, Devanagari digits have Latin shapes, because the bundled Poppins font draws
+  them that way.
 - Narrator in the KRB front end is untested. If you do not hear it, choose "Standard Windows
   Setup" and press Windows+Ctrl+Enter there.
 

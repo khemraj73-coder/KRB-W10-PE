@@ -17,4 +17,8 @@ A WinPE front-end can be branded, but not every native Windows Setup screen supp
 Never silently wipe a disk. Require explicit confirmation before destructive operations. Validate the selected image/index and preserve EFI, system, and recovery partition requirements. Test BIOS and UEFI in VMs.
 
 ## Status
-Architecture documentation only. A custom WinPE installer is not yet implemented or validated.
+Implemented in `src/installer/`: `winpeshl.ini` in the Windows Setup boot image starts the KRB
+front end (welcome, system check, edition and profile, disk with typed ERASE confirmation,
+install), which writes an answer file and hands off to Windows Setup. Its logic is unit-tested and
+its screens are rendered on Windows Server 2022 in CI. It has **not yet been booted in Windows PE
+or used to install Windows**.

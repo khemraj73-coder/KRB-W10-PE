@@ -13,6 +13,20 @@
 - Conservative, reversible system tuning. Security, Windows Update, Defender, Firewall, networking, audio, USB, printing, accessibility, and recovery must remain functional.
 - Reproducible scripts, checksums, documentation, and validation in GitHub Actions.
 
+## Quick start
+
+On a Windows 10 or 11 x64 PC with the Windows ADK 2004 and its Windows PE add-on, in Windows
+PowerShell **run as administrator**:
+
+    Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+    .\scripts\Build-ISO.ps1 -IsoPath C:\ISO\Win10_22H2_English_x64.iso
+
+The ISO, its SHA-256 and a build manifest appear in `out\`. Test it in a virtual machine first.
+
+- [Build guide](docs/BUILD-GUIDE.md): requirements, options and a validation checklist
+- [User guide](docs/USER-GUIDE.md) · [नेपाली](docs/USER-GUIDE.ne.md): installing and using KRB
+- [Known issues](docs/KNOWN-ISSUES.md) · [Release notes](docs/RELEASE-NOTES.md) · [Design decisions](docs/DECISIONS.md) · [Third-party notices](docs/THIRD-PARTY-NOTICES.md) · [Roadmap](docs/ROADMAP.md)
+
 ## Current design direction
 
 See [docs/VISUAL-DESIGN-SYSTEM.md](docs/VISUAL-DESIGN-SYSTEM.md) and [docs/INSTALLER-EXPERIENCE.md](docs/INSTALLER-EXPERIENCE.md).
@@ -27,10 +41,14 @@ The project uses official Windows 10 Pro 22H2 x64 media as its base. Windows ADK
 
 ## Repository contents
 
-- `config/profile.json` — project defaults and safety policy.
-- `docs/` — design, installation UX, roadmap, and build notes.
-- `scripts/` — reversible configuration and validation scripts.
-- `.github/workflows/` — static validation. ISO generation is local, not performed in GitHub Actions.
+- `scripts/Build-ISO.ps1` — the one-command ISO builder.
+- `scripts/Apply-Profile.ps1`, `Restore-Profile.ps1` — switch the dark glass look on a running PC and back.
+- `scripts/Test-System.ps1` — quick read-only system summary (`krb health` checks much more).
+- `src/` — builder, Windows PE installer, Control Center and the `krb` command line.
+- `config/` — project defaults and safety policy, tweaks, protected items and texts, with JSON schemas.
+- `assets/` — original artwork (`tools/make_assets.py`) and the Poppins fonts.
+- `tests/` — Pester tests.
+- `.github/workflows/` — checks and tests on Windows. ISO generation is local, not performed in GitHub Actions.
 
 ## Safety and licensing
 
@@ -42,4 +60,7 @@ The project uses official Windows 10 Pro 22H2 x64 media as its base. Windows ADK
 
 ## Status
 
-This repository is being initialized. A script passing static validation is not proof that a Windows ISO installs successfully. Real VM and hardware testing is required before calling a release stable.
+Version 1.0.0 is implemented but **not released**. The automated tests pass on Windows Server 2022,
+but no ISO has been built from real media, booted or installed yet. A passing test run is not proof
+that the ISO installs successfully: virtual machine and hardware testing is required before calling
+a release stable.
