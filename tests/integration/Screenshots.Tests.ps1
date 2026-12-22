@@ -22,6 +22,13 @@ Describe 'Screens' {
         @(Get-ChildItem -Path $folder -Filter *.png).Count | Should -Be 12
     }
 
+    It 'renders every installer page at 800x600, the smallest screen it must fit' {
+        $folder = Join-Path $script:Output 'installer-800x600'
+        & $script:PowerShell -NoProfile -STA -ExecutionPolicy Bypass -File (Join-Path $script:WinPe 'installer\Start-KrbInstaller.ps1') -Preview -PreviewSize 800x600 -RenderTo $folder
+        $LASTEXITCODE | Should -Be 0
+        @(Get-ChildItem -Path $folder -Filter *.png).Count | Should -Be 12
+    }
+
     It 'renders every Control Center page from the installed layout' {
         $folder = Join-Path $script:Output 'control-center'
         & $script:PowerShell -NoProfile -STA -ExecutionPolicy Bypass -File (Join-Path $script:Install 'runtime\ControlCenter.ps1') -RenderTo $folder

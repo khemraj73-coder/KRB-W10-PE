@@ -10,7 +10,8 @@
 param(
     [switch] $Preview,
     [string] $RenderTo,
-    [ValidateSet('en', 'ne')] [string] $Language = 'en'
+    [ValidateSet('en', 'ne')] [string] $Language = 'en',
+    [ValidatePattern('^\d{3,4}x\d{3,4}$')] [string] $PreviewSize = '1024x768'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -842,7 +843,10 @@ function New-KrbWindow {
     $form.FormBorderStyle = 'None'
     $form.StartPosition = 'Manual'
     $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-    if ($Preview) { $bounds = New-Object System.Drawing.Rectangle(0, 0, 1024, 768) }
+    if ($Preview) {
+        $width, $height = $PreviewSize -split 'x'
+        $bounds = New-Object System.Drawing.Rectangle(0, 0, ([int] $width), ([int] $height))
+    }
     $form.Bounds = $bounds
     $form.KeyPreview = $true
     $form.AutoScaleMode = 'None'
