@@ -21,6 +21,7 @@ code { padding: .1em .35em; }
 pre { padding: 1rem; overflow-x: auto; }
 pre code { padding: 0; }
 li { margin: .35rem 0; }
+ol:lang(ne) { list-style-type: devanagari; }
 @media print { body { background: #FFF; color: #000; } h1, h2, h3 { color: #000; } code, pre { background: #EEE; } }
 '@
 
@@ -93,9 +94,10 @@ function ConvertTo-KrbGuideHtml {
             [void] $body.Append("<h$level>" + (ConvertTo-KrbInlineHtml $text) + "</h$level>`n")
         } elseif ($line -match '^(\s*)([-*]|\d+\.)\s+(.*)$') {
             $indent = $Matches[1].Length
+            $marker = $Matches[2]
+            $text = $Matches[3]   # read before the next -match replaces $Matches
             $tag = 'ul'
-            if ($Matches[2] -match '\d') { $tag = 'ol' }
-            $text = $Matches[3]
+            if ($marker -match '\d') { $tag = 'ol' }
             Write-Paragraph
             Close-List -DownTo ($indent + 1)
             if ($lists.Count -and $lists.Peek().Indent -eq $indent -and $lists.Peek().Tag -eq $tag) {
@@ -103,7 +105,13 @@ function ConvertTo-KrbGuideHtml {
             } else {
                 if ($lists.Count -and $lists.Peek().Indent -eq $indent) { Close-List -DownTo $indent }
                 $lists.Push(@{ Indent = $indent; Tag = $tag })
-                [void] $body.Append("<$tag><li>")
+                $start = ''
+                if ($tag -eq 'ol') {
+                    $number = 0
+                    foreach ($digit in $marker.TrimEnd('.').ToCharArray()) { $number = $number * 10 + [int] [char]::GetNumericValue($digit) }
+                    if ($number -ne 1) { $start = " start=`"$number`"" }
+                }
+                [void] $body.Append("<$tag$start><li>")
             }
             [void] $body.Append((ConvertTo-KrbInlineHtml $text))
         } elseif ($lists.Count) {

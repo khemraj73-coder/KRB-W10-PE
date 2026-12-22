@@ -110,6 +110,9 @@ Describe 'Guide pages' {
         $html | Should -Match '<ol><li>One &lt;x&gt; <code>a\|b</code><ul><li>nested</li></ul>\s*<br>still item one</li><li>Two</li></ol>'
         $html | Should -Match '<pre><code>krb status\nkrb apply</code></pre>'
         $html | Should -Match '<a href="KNOWN-ISSUES\.html">KNOWN-ISSUES\.html</a>'
+        # Nepali digits number lists too.
+        $devanagari = [string] [char] 0x0969
+        ConvertTo-KrbGuideHtml -Markdown "$devanagari. Three" -Language ne | Should -Match '<ol start="3"><li>Three</li></ol>'
     }
 }
 
