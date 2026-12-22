@@ -345,7 +345,10 @@ function Build-WelcomePage {
     Add-KrbContent (New-KrbButton (T 'commandPrompt') { Invoke-Safely { Start-Process cmd.exe } } -Width 340)
     Add-KrbFooter (New-KrbButton (T 'shutdown') { Invoke-Safely { Stop-KrbMachine -Shutdown } })
     Add-KrbFooter (New-KrbButton (T 'restart') { Invoke-Safely { Stop-KrbMachine } })
-    Add-KrbFooter (New-KrbButton (T 'narrator') { Invoke-Safely { Start-KrbTool 'Narrator.exe' } }) -Left
+    # Accessibility tools, offered when this Windows PE image has them.
+    if (Test-Path -LiteralPath (Join-Path $env:SystemRoot 'System32\Narrator.exe')) {
+        Add-KrbFooter (New-KrbButton (T 'narrator') { Invoke-Safely { Start-KrbTool 'Narrator.exe' } }) -Left
+    }
     if (Test-Path -LiteralPath (Join-Path $env:SystemRoot 'System32\osk.exe')) {
         Add-KrbFooter (New-KrbButton (T 'onScreenKeyboard') { Invoke-Safely { Start-KrbTool 'osk.exe' } }) -Left
     }
