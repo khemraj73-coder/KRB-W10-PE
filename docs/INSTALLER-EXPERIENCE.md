@@ -1,0 +1,20 @@
+# Installation Experience — Technical Plan
+
+## Goal
+Provide a branded first-boot experience while retaining supported Microsoft deployment behavior.
+
+## Architecture
+1. User supplies official Microsoft installation media locally.
+2. Windows ADK and WinPE add-on provide the preinstallation environment.
+3. A KRB-W10-PE WinPE front-end displays welcome, language/keyboard guidance, hardware/source checks, progress, errors, and recovery help.
+4. The front-end hands off to supported Windows Setup or DISM deployment workflows.
+5. First-run customization applies documented, reversible settings.
+
+## Platform boundary
+A WinPE front-end can be branded, but not every native Windows Setup screen supports complete re-skinning. Do not patch protected binaries or claim native screens have been replaced when they have not. Clearly identify custom versus native screens.
+
+## Safety
+Never silently wipe a disk. Require explicit confirmation before destructive operations. Validate the selected image/index and preserve EFI, system, and recovery partition requirements. Test BIOS and UEFI in VMs.
+
+## Status
+Architecture documentation only. A custom WinPE installer is not yet implemented or validated.
