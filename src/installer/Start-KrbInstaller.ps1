@@ -160,7 +160,7 @@ function New-KrbButton {
     $button.Font = Get-KrbFont 10.5 -Bold:$Primary
     $button.AutoSize = $true
     $button.AutoSizeMode = 'GrowAndShrink'
-    $button.MinimumSize = New-Object System.Drawing.Size((px ([math]::Max($Width, 110))), (px 38))
+    $button.MinimumSize = New-Object System.Drawing.Size(([math]::Min((px ([math]::Max($Width, 110))), $script:ContentWidth)), (px 38))
     $button.Padding = New-Object System.Windows.Forms.Padding((px 10), 0, (px 10), 0)
     $button.Margin = New-Object System.Windows.Forms.Padding((px 4))
     $button.FlatStyle = 'Flat'
@@ -211,8 +211,10 @@ function New-KrbChoice {
     $c.AccessibleName = $Text.Replace('&', '')
     $c.Font = Get-KrbFont 10.5
     $c.ForeColor = Get-KrbColor 'text'
-    $c.AutoSize = $true
-    $c.MaximumSize = New-Object System.Drawing.Size($script:ContentWidth, 0)
+    # Auto-sized radio buttons and check boxes clip long text instead of wrapping it: size them here.
+    $room = New-Object System.Drawing.Size(($script:ContentWidth - (px 26)), [int]::MaxValue)
+    $measured = [System.Windows.Forms.TextRenderer]::MeasureText($Text, $c.Font, $room, [System.Windows.Forms.TextFormatFlags]::WordBreak)
+    $c.Size = New-Object System.Drawing.Size($script:ContentWidth, ([math]::Max($measured.Height + (px 6), (px 24))))
     $c.Checked = $Checked
     $c.Margin = New-Object System.Windows.Forms.Padding(3, (px 4), 3, (px 4))
     return $c
@@ -224,7 +226,7 @@ function New-KrbTextBox {
     $box.Text = $Text
     $box.AccessibleName = $Name.Replace('&', '')
     $box.Font = Get-KrbFont 11
-    $box.Width = px $Width
+    $box.Width = [math]::Min((px $Width), $script:ContentWidth)
     $box.BorderStyle = 'FixedSingle'
     $box.BackColor = Get-KrbColor 'surface'
     $box.ForeColor = Get-KrbColor 'text'
@@ -440,7 +442,7 @@ function Add-KrbEditionPage {
     $combo = New-Object System.Windows.Forms.ComboBox
     $combo.DropDownStyle = 'DropDownList'
     $combo.Font = Get-KrbFont 10.5
-    $combo.Width = px 360
+    $combo.Width = [math]::Min((px 360), $script:ContentWidth)
     $combo.BackColor = Get-KrbColor 'surface'
     $combo.ForeColor = Get-KrbColor 'text'
     $combo.FlatStyle = 'Flat'
@@ -765,7 +767,8 @@ function Save-KrbLogs {
 function Set-KrbSidebar {
     $script:Sidebar.Controls.Clear()
     $script:Sidebar.BackColor = Get-KrbColor 'side'
-    $script:Sidebar.Width = px 230
+    # Narrower on small screens, to leave room for the pages.
+    $script:Sidebar.Width = px $(if ($script:Form.ClientSize.Width -lt 900) { 190 } else { 230 })
     $logoPath = Join-Path $script:Root 'assets\branding\krb-logo-256.png'
     if (Test-Path -LiteralPath $logoPath) {
         $logo = New-Object System.Windows.Forms.PictureBox
@@ -779,7 +782,7 @@ function Set-KrbSidebar {
     $name = New-KrbLabel 'KRB-W10-PE' 17 -Bold -Bottom 0
     $script:Sidebar.Controls.Add($name)
     $tag = New-KrbLabel (T 'tagline') 9 -Role muted -Bottom 18
-    $tag.MaximumSize = New-Object System.Drawing.Size((px 200), 0)
+    $tag.MaximumSize = New-Object System.Drawing.Size(($script:Sidebar.Width - (px 30)), 0)
     $script:Sidebar.Controls.Add($tag)
     $order = 'welcome', 'check', 'edition', 'disk', 'confirm', 'install'
     $current = $script:State.Page
@@ -812,6 +815,36 @@ function Set-KrbTopBar {
     foreach ($b in $language, $size, $contrast) { $b.MinimumSize = New-Object System.Drawing.Size(0, (px 30)); $b.Font = Get-KrbFont 9; $script:TopBar.Controls.Add($b) }
 }
 
+# Narrow screens or large text: the secondary buttons move to a second row instead of being cut off.
+function Set-KrbFooterRows {
+    $room = $script:Form.ClientSize.Width - $script:Sidebar.Width - $script:Footer.Padding.Horizontal
+    $width = 0
+    foreach ($panel in $script:FooterLeft, $script:FooterRight) {
+        $panel.WrapContents = $false
+        $panel.MaximumSize = [System.Drawing.Size]::Empty
+        $width += $panel.PreferredSize.Width
+    }
+    $stack = $width -gt $room
+    foreach ($panel in $script:FooterLeft, $script:FooterRight) {
+        if ($stack) { $panel.WrapContents = $true; $panel.MaximumSize = New-Object System.Drawing.Size($room, 0) }
+        $script:Footer.SetColumnSpan($panel, $(if ($stack) { 2 } else { 1 }))
+    }
+    $script:Footer.RowCount = $(if ($stack) { 2 } else { 1 })
+    $script:Footer.SetCellPosition($script:FooterRight, (New-Object System.Windows.Forms.TableLayoutPanelCellPosition($(if ($stack) { 0 } else { 1 }), 0)))
+    $script:Footer.SetCellPosition($script:FooterLeft, (New-Object System.Windows.Forms.TableLayoutPanelCellPosition(0, $(if ($stack) { 1 } else { 0 }))))
+}
+
+# Names of buttons and page controls that the current layout cuts off (checked while rendering).
+function Get-KrbCutOffControl {
+    foreach ($panel in $script:FooterLeft, $script:FooterRight) {
+        foreach ($c in $panel.Controls) {
+            $onForm = $script:Form.RectangleToClient($panel.RectangleToScreen($c.Bounds))
+            if (-not $panel.ClientRectangle.Contains($c.Bounds) -or -not $script:Form.ClientRectangle.Contains($onForm)) { "$($c.GetType().Name) $($c.Text)" }
+        }
+    }
+    foreach ($c in $script:Content.Controls) { if ($c.Right -gt $script:Content.ClientSize.Width) { "$($c.GetType().Name) $($c.Text)" } }
+}
+
 function Show-KrbPage {
     param([string] $Name)
     $script:State.Page = $Name
@@ -827,10 +860,11 @@ function Show-KrbPage {
     $script:TopBar.BackColor = Get-KrbColor 'background'
     Set-KrbSidebar
     Set-KrbTopBar
-    $script:ContentWidth = [math]::Max(360, $script:Form.ClientSize.Width - $script:Sidebar.Width - (px 110))
+    $script:ContentWidth = [math]::Max(360, $script:Form.ClientSize.Width - $script:Sidebar.Width - (px 90))
     $script:FocusControl = $null
     $builder = 'Add-Krb' + $Name.Substring(0, 1).ToUpper() + $Name.Substring(1) + 'Page'
     & $builder
+    Set-KrbFooterRows
     $script:Form.ResumeLayout($true)
     if ($script:FocusControl) { $script:Form.ActiveControl = $script:FocusControl }
     Write-KrbLog "Page: $Name"
@@ -931,6 +965,7 @@ try {
         $script:State.ExitCode = -1073741819
         $script:State.ErrorLines = @('Sample error line for preview.')
         $n = 0
+        $cutOff = 0
         foreach ($shot in $shots) {
             $n++
             $script:State.Lang = $(if ($shot.ContainsKey('Lang')) { $shot.Lang } else { $Language })
@@ -941,6 +976,7 @@ try {
             Update-KrbChecks
             Show-KrbPage $shot.Page
             [System.Windows.Forms.Application]::DoEvents()
+            foreach ($text in @(Get-KrbCutOffControl)) { Write-KrbLog "Cut off on page $($shot.Page): $text" 'ERROR'; $cutOff++ }
             $bitmap = New-Object System.Drawing.Bitmap($script:Form.Width, $script:Form.Height)
             $script:Form.DrawToBitmap($bitmap, (New-Object System.Drawing.Rectangle(0, 0, $script:Form.Width, $script:Form.Height)))
             $file = Join-Path $RenderTo ('{0:D2}-{1}-{2}.png' -f $n, $shot.Page, $script:State.Lang)
@@ -949,6 +985,7 @@ try {
             Write-KrbLog "Rendered $file"
         }
         $script:Form.Close()
+        if ($cutOff) { exit 2 }
         return
     }
 
