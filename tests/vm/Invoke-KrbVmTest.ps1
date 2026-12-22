@@ -235,19 +235,20 @@ function Get-PartitionRoot {
 # Adds a test-only administrator with automatic sign-in and hides the account screens.
 function Add-TestAccountSettings {
     param([System.Xml.XmlDocument] $Document, [System.Xml.XmlElement] $Pass, [System.Xml.XmlNamespaceManager] $Namespaces)
-    $namespaces = 'xmlns="urn:schemas-microsoft-com:unattend" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State"'
+    # Not "$namespaces": PowerShell ignores case, so that would be the $Namespaces parameter.
+    $xmlns = 'xmlns="urn:schemas-microsoft-com:unattend" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State"'
     $shell = $Pass.SelectSingleNode("u:component[@name='Microsoft-Windows-Shell-Setup']", $Namespaces)
     $fragment = $Document.CreateDocumentFragment()
     $fragment.InnerXml = @"
-<OOBE $namespaces><HideEULAPage>true</HideEULAPage><HideOEMRegistrationScreen>true</HideOEMRegistrationScreen><HideOnlineAccountScreens>true</HideOnlineAccountScreens><HideWirelessSetupInOOBE>true</HideWirelessSetupInOOBE><ProtectYourPC>3</ProtectYourPC></OOBE>
-<UserAccounts $namespaces><LocalAccounts><LocalAccount wcm:action="add"><Name>$user</Name><Group>Administrators</Group><Password><Value>$password</Value><PlainText>true</PlainText></Password></LocalAccount></LocalAccounts></UserAccounts>
-<AutoLogon $namespaces><Enabled>true</Enabled><LogonCount>5</LogonCount><Username>$user</Username><Password><Value>$password</Value><PlainText>true</PlainText></Password></AutoLogon>
+<OOBE $xmlns><HideEULAPage>true</HideEULAPage><HideOEMRegistrationScreen>true</HideOEMRegistrationScreen><HideOnlineAccountScreens>true</HideOnlineAccountScreens><HideWirelessSetupInOOBE>true</HideWirelessSetupInOOBE><ProtectYourPC>3</ProtectYourPC></OOBE>
+<UserAccounts $xmlns><LocalAccounts><LocalAccount wcm:action="add"><Name>$user</Name><Group>Administrators</Group><Password><Value>$password</Value><PlainText>true</PlainText></Password></LocalAccount></LocalAccounts></UserAccounts>
+<AutoLogon $xmlns><Enabled>true</Enabled><LogonCount>5</LogonCount><Username>$user</Username><Password><Value>$password</Value><PlainText>true</PlainText></Password></AutoLogon>
 "@
     [void] $shell.AppendChild($fragment)
     if (-not $Pass.SelectSingleNode("u:component[@name='Microsoft-Windows-International-Core']", $Namespaces)) {
         $locale = $Document.CreateDocumentFragment()
         $locale.InnerXml = @"
-<component name="Microsoft-Windows-International-Core" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" $namespaces><InputLocale>0409:00000409</InputLocale><SystemLocale>en-US</SystemLocale><UILanguage>en-US</UILanguage><UserLocale>en-US</UserLocale></component>
+<component name="Microsoft-Windows-International-Core" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" $xmlns><InputLocale>0409:00000409</InputLocale><SystemLocale>en-US</SystemLocale><UILanguage>en-US</UILanguage><UserLocale>en-US</UserLocale></component>
 "@
         [void] $Pass.AppendChild($locale)
     }
@@ -341,6 +342,7 @@ $collect = {
         Wallpaper     = [string] (Get-ItemProperty 'HKCU:\Control Panel\Desktop').WallPaper
         RestorePoints = @(Get-ComputerRestorePoint -ErrorAction SilentlyContinue | ForEach-Object { $_.Description })
         SecureBoot    = [bool] $(try { Confirm-SecureBootUEFI } catch { $false })
+        TimeZone      = [System.TimeZoneInfo]::Local.Id
         BootLoader    = [string] (& bcdedit.exe /enum '{current}' | Select-String -Pattern 'winload\.\w+' | ForEach-Object { $_.Matches[0].Value } | Select-Object -First 1)
         Tweaks        = $tweaks
     }
@@ -393,13 +395,14 @@ function Test-InstalledSystem {
     foreach ($name in $facts.Logs.Keys) { Set-Content -LiteralPath (Join-Path $logDirectory $name) -Value $facts.Logs[$name] -Encoding UTF8 }
     Set-Content -LiteralPath (Join-Path $logDirectory 'krb-status.txt') -Value $facts.Status -Encoding UTF8
     Set-Content -LiteralPath (Join-Path $logDirectory 'krb-health.txt') -Value $facts.Health -Encoding UTF8
-    $facts | Select-Object Version, InstallInfo, HealthExit, Antivirus, Services, Firewall, Appx, Wallpaper, RestorePoints, SecureBoot, BootLoader, Tweaks |
+    $facts | Select-Object Version, InstallInfo, HealthExit, Antivirus, Services, Firewall, Appx, Wallpaper, RestorePoints, SecureBoot, BootLoader, TimeZone, Tweaks |
         ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $ResultDirectory 'facts.json') -Encoding UTF8
 
     $log = { param($name) if ($facts.Logs.ContainsKey($name)) { $facts.Logs[$name] } else { '' } }
     Add-Check 'Windows 10 Pro 22H2 (19045) is installed' ($facts.Version -match '^19045\.\d+ Professional 22H2$') $facts.Version
     if ($Firmware -eq 'uefi') { Add-Check 'Installed in UEFI mode with Secure Boot on' ($facts.BootLoader -eq 'winload.efi' -and $facts.SecureBoot) $facts.BootLoader }
     else { Add-Check 'Installed in BIOS mode' ($facts.BootLoader -eq 'winload.exe') $facts.BootLoader }
+    Add-Check "Windows uses the installer's time zone, Nepal" ($facts.TimeZone -eq 'Nepal Standard Time') $facts.TimeZone
     Add-Check 'KRB recorded the installation with the lite profile (4 GB VM)' ($facts.InstallInfo -match '"profile":\s*"lite"')
     Add-Check 'Setup-time settings applied without problems' ((& $log 'specialize.log') -match 'Specialize finished with 0 problem')
     Add-Check 'First sign-in system settings checked' ((& $log 'first-logon.log') -match 'System settings checked')
@@ -469,17 +472,21 @@ function Measure-Idle {
 
 # Compares every original value in KRB's records with the system (runs in the VM).
 $compareRollback = {
-    param($journals)
+    param($journals, [string] $Runtime = "$env:ProgramFiles\KRB\runtime")
     Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
-    Import-Module "$env:ProgramFiles\KRB\runtime\KrbCommon.psm1", "$env:ProgramFiles\KRB\runtime\KrbTweaks.psm1" -DisableNameChecking
+    Import-Module "$Runtime\KrbCommon.psm1", "$Runtime\KrbTweaks.psm1" -DisableNameChecking
     $view = [Microsoft.Win32.RegistryView]::Registry64
     $roots = @{
         HKLM = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, $view)
         HKCU = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::CurrentUser, $view)
     }
-    & reg.exe load HKU\KRB_CHECK "$env:SystemDrive\Users\Default\NTUSER.DAT" | Out-Null
-    $users = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::Users, $view)
-    $defaultUser = $users.OpenSubKey('KRB_CHECK')
+    $users = $null
+    $defaultUser = $null
+    if ($journals.ContainsKey('DefaultUser')) {
+        & reg.exe load HKU\KRB_CHECK "$env:SystemDrive\Users\Default\NTUSER.DAT" | Out-Null
+        $users = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::Users, $view)
+        $defaultUser = $users.OpenSubKey('KRB_CHECK')
+    }
     $mismatches = New-Object System.Collections.ArrayList
     $skipped = New-Object System.Collections.ArrayList
     $checked = 0
@@ -521,8 +528,10 @@ $compareRollback = {
             }
         }
     }
-    $defaultUser.Close(); $users.Close(); [gc]::Collect(); [gc]::WaitForPendingFinalizers()
-    & reg.exe unload HKU\KRB_CHECK | Out-Null
+    if ($users) {
+        $defaultUser.Close(); $users.Close(); [gc]::Collect(); [gc]::WaitForPendingFinalizers()
+        & reg.exe unload HKU\KRB_CHECK | Out-Null
+    }
     $left = @(foreach ($file in "$env:ProgramData\KRB\state\machine.json", "$env:LOCALAPPDATA\KRB\state\user.json", "$env:ProgramData\KRB\state\default-user.json") {
             $journal = Read-KrbJournal $file
             if ($journal.Count) { "$(Split-Path -Leaf $file): $(@($journal.Keys) -join ', ')" }
