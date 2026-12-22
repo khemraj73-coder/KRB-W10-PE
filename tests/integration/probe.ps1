@@ -19,8 +19,10 @@ Section 'catalog' {
     $xmlFile = Get-ChildItem D:\catalog -Filter *.xml -Recurse | Select-Object -First 1
     if (-not $xmlFile) {
         $inner = Get-ChildItem D:\catalog -Filter *.cab -Recurse | Select-Object -First 1
-        Say ((expand.exe $inner.FullName -F:* D:\catalog) -join ' | ')
-        $xmlFile = Get-ChildItem D:\catalog -Filter *.xml -Recurse | Select-Object -First 1
+        New-Item -ItemType Directory -Force D:\catalog2 | Out-Null
+        Say ((expand.exe $inner.FullName -F:* D:\catalog2) -join ' | ')
+        Say ('inner: ' + ((Get-ChildItem D:\catalog2 -Recurse -File | ForEach-Object { "$($_.Name) $($_.Length)" }) -join ' ; '))
+        $xmlFile = Get-ChildItem D:\catalog2 -Filter *.xml -Recurse | Select-Object -First 1
     }
     Say "catalog xml: $($xmlFile.FullName)"
     [xml]$x = Get-Content $xmlFile.FullName -Raw
@@ -74,6 +76,35 @@ Section 'bootwim' {
     Dismount-WindowsImage -Path D:\mnt -Discard | Out-Null
     Say ('media root: ' + ((Get-ChildItem D:\media -Force).Name -join ' '))
     Say ('media boot files: ' + ((Get-ChildItem D:\media\boot, D:\media\efi\microsoft\boot, D:\media\efi\boot -File).Name -join ' '))
+}
+
+Section 'adk' {
+    $ErrorActionPreference = 'Stop'
+    curl.exe -sSL --fail -o D:\adksetup.exe 'https://go.microsoft.com/fwlink/?linkid=2120254'
+    curl.exe -sSL --fail -o D:\adkwinpesetup.exe 'https://go.microsoft.com/fwlink/?linkid=2120253'
+    $t = Measure-Command { $p = Start-Process D:\adksetup.exe -ArgumentList '/quiet /norestart /ceip off /features OptionId.DeploymentTools' -Wait -PassThru; Say "adksetup exit $($p.ExitCode)" }
+    Say "adk deployment tools in $([int]$t.TotalSeconds)s"
+    $t = Measure-Command { $p = Start-Process D:\adkwinpesetup.exe -ArgumentList '/quiet /norestart /ceip off /features OptionId.WindowsPreinstallationEnvironment' -Wait -PassThru; Say "winpesetup exit $($p.ExitCode)" }
+    Say "winpe add-on in $([int]$t.TotalSeconds)s"
+    $kits = (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows Kits\Installed Roots').KitsRoot10
+    $osc = Join-Path $kits 'Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe'
+    Say "oscdimg $(Test-Path $osc) $((Get-Item $osc).VersionInfo.FileVersion)"
+    $oc = Join-Path $kits 'Assessment and Deployment Kit\Windows Preinstallation Environment\amd64\WinPE_OCs'
+    Say ('ocs: ' + ((Get-ChildItem $oc -Filter *.cab).BaseName -join ' '))
+    New-Item -ItemType Directory -Force D:\oc | Out-Null
+    expand.exe (Join-Path $oc 'WinPE-WMI.cab') -F:update.mum D:\oc | Out-Null
+    Say ('WinPE-WMI update.mum: ' + ((Select-String -Path D:\oc\update.mum -Pattern 'assemblyIdentity' | Select-Object -First 1).Line.Trim()))
+    $dism = Join-Path $kits 'Assessment and Deployment Kit\Deployment Tools\amd64\DISM\dism.exe'
+    Say "ADK DISM $((Get-Item $dism).VersionInfo.FileVersion)"
+}
+
+Section 'store' {
+    foreach ($id in '9NBLGGH42THS','9WZDNCRFHWD2','9WZDNCRD29V9','9WZDNCRDTBJJ','9NBLGGH4R32N','9NMPJ99VJBWV','9NBLGGH10PG8','9NG1H8B3ZC7M','9NBLGGH5FV99','9NFFX4SZZ23L','9WZDNCRFJ364','9WZDNCRFJ3Q2','9WZDNCRDTBVB') {
+        try {
+            $r = Invoke-RestMethod -UseBasicParsing "https://storeedgefd.dsx.mp.microsoft.com/v9.0/products/$($id)?market=US&locale=en-us&deviceFamily=Windows.Desktop"
+            Say "$id -> $($r.Payload.Title) | $($r.Payload.PublisherName)"
+        } catch { Say "$id -> ERROR $($_.Exception.Message)" }
+    }
 }
 
 Section 'hyperv-wmi' {
