@@ -1,6 +1,6 @@
 # Release notes
 
-## 1.0.0 (not yet released)
+## 1.0.0
 
 First version of KRB-W10-PE for Windows 10 Pro 22H2 x64.
 
