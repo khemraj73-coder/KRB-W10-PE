@@ -2,9 +2,10 @@
 .SYNOPSIS
     KRB-W10-PE installer front end for Windows PE.
 .DESCRIPTION
-    Welcome, system check, edition, disk selection with explicit erase confirmation, then supported
-    Windows Setup with a generated answer file. Also runs on a normal PC with -Preview (sample data,
-    never starts Setup) and can save screenshots of every page with -RenderTo.
+    Opening screen (KrbSplash.cs), welcome, system check, edition, disk selection with explicit erase
+    confirmation, then supported Windows Setup with a generated answer file. Also runs on a normal PC
+    with -Preview (sample data, never starts Setup) and can save screenshots of every page, and
+    frames of the opening screen, with -RenderTo.
 #>
 [CmdletBinding()]
 param(
@@ -1013,18 +1014,20 @@ function Show-KrbPage {
     Write-KrbLog "Page: $Name"
 }
 
+# The whole screen, or the -PreviewSize area at its top left corner.
+function Get-KrbScreenBounds {
+    if (-not $Preview) { return [System.Windows.Forms.Screen]::PrimaryScreen.Bounds }
+    $width, $height = $PreviewSize -split 'x'
+    return New-Object System.Drawing.Rectangle(0, 0, ([int] $width), ([int] $height))
+}
+
 function New-KrbWindow {
     $form = New-Object System.Windows.Forms.Form
     $form.Text = 'KRB-W10-PE Setup'
     $form.AccessibleName = 'KRB-W10-PE Setup'
     $form.FormBorderStyle = 'None'
     $form.StartPosition = 'Manual'
-    $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-    if ($Preview) {
-        $width, $height = $PreviewSize -split 'x'
-        $bounds = New-Object System.Drawing.Rectangle(0, 0, ([int] $width), ([int] $height))
-    }
-    $form.Bounds = $bounds
+    $form.Bounds = Get-KrbScreenBounds
     $form.KeyPreview = $true
     $form.AutoScaleMode = 'None'
 
@@ -1086,8 +1089,65 @@ function New-KrbWindow {
     return $form
 }
 
+# --------------------------------------------------------------------------------- opening screen
+
+# KrbSplash.cs draws the animation on its own thread, so the installer loads behind it. When it
+# cannot be shown, that is logged and the installer goes on without it.
+function Get-KrbSplashArguments {
+    if (-not ('Krb.SplashWindow' -as [type])) {
+        Add-Type -Path (Join-Path $PSScriptRoot 'KrbSplash.cs') -ReferencedAssemblies System.Windows.Forms, System.Drawing -IgnoreWarnings
+    }
+    return (Join-Path $script:Root 'assets\branding\krb-logo-source.jpg'), (Join-Path $script:Root 'assets\splash\Montserrat-Regular.ttf')
+}
+
+function Start-KrbSplash {
+    try {
+        $logo, $font = Get-KrbSplashArguments
+        $splash = New-Object Krb.SplashWindow($logo, $font)
+        $splash.Show((Get-KrbScreenBounds), (-not $Preview))
+        return $splash
+    } catch {
+        Write-KrbLog "Opening screen not shown: $($_.Exception.Message)" 'ERROR'
+        return $null
+    }
+}
+
+# Lets the animation finish: it plays at least once, unless a key or a click skips it.
+function Wait-KrbSplash {
+    if (-not $script:Splash) { return }
+    if (-not $script:Splash.Finish(30000)) { Write-KrbLog 'The opening screen did not finish in time' 'ERROR' }
+    if ($script:Splash.Error) { Write-KrbLog "Opening screen failed: $($script:Splash.Error)" 'ERROR' }
+    else {
+        $how = 'played'
+        if ($script:Splash.Skipped) { $how = 'skipped' }
+        Write-KrbLog ('Opening screen {0} after {1:0.0} s: {2} frames, {3:0.0} ms to draw each, had the keyboard: {4}' -f $how, $script:Splash.Seconds, $script:Splash.Frames, $script:Splash.DrawMilliseconds, $script:Splash.HadKeyboard)
+    }
+}
+
+function Close-KrbSplash {
+    if ($script:Splash) { $script:Splash.Close(); $script:Splash = $null }
+}
+
+# Frames of the animation as pictures, for review (-RenderTo).
+function Save-KrbSplashFrames {
+    param([string] $Folder, [int] $Width, [int] $Height)
+    $logo, $font = Get-KrbSplashArguments
+    New-Item -ItemType Directory -Force -Path $Folder | Out-Null
+    $renderer = New-Object Krb.SplashRenderer($logo, $font, $Width, $Height)
+    foreach ($milliseconds in 100, 900, 1900, 2700, 3600, 5040) {
+        $watch = [System.Diagnostics.Stopwatch]::StartNew()
+        $renderer.Render($milliseconds / 1000)
+        Write-KrbLog ('Opening screen at {0} ms drawn in {1:0} ms' -f $milliseconds, $watch.Elapsed.TotalMilliseconds)
+        $bitmap = $renderer.ToBitmap()
+        $bitmap.Save((Join-Path $Folder ('splash-{0:0000}.png' -f $milliseconds)), [System.Drawing.Imaging.ImageFormat]::Png)
+        $bitmap.Dispose()
+    }
+}
+
 # ------------------------------------------------------------------------------------------- main
 
+$script:Splash = $null
+if (-not $RenderTo) { $script:Splash = Start-KrbSplash }
 $script:Form = New-KrbWindow
 $script:ContentWidth = 600
 # Windows PE has no display scaling: start with larger text on tall screens ("Text size" changes it).
@@ -1142,18 +1202,24 @@ try {
             $bitmap.Dispose()
             Write-KrbLog "Rendered $file"
         }
+        Save-KrbSplashFrames -Folder (Join-Path $RenderTo 'splash') -Width $script:Form.Width -Height $script:Form.Height
         $script:Form.Close()
         if ($cutOff) { exit 2 }
         return
     }
 
+    Wait-KrbSplash
     $script:Form.Add_Shown({
             Invoke-Safely {
-                Show-KrbPage 'welcome'
-                if (-not $Preview) { Set-KrbKeyboardFocus }
+                # The opening screen stays on top until the first page is ready and has the keyboard.
+                try {
+                    Show-KrbPage 'welcome'
+                    if (-not $Preview) { Set-KrbKeyboardFocus }
+                } finally { Close-KrbSplash }
             }
         })
     [System.Windows.Forms.Application]::Run($script:Form)
 } finally {
+    Close-KrbSplash
     Remove-KrbInstallerFont
 }

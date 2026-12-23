@@ -52,7 +52,7 @@ The project uses official Windows 10 Pro 22H2 x64 media as its base. Windows ADK
 - `scripts/Test-System.ps1` — quick read-only system summary (`krb health` checks much more).
 - `src/` — builder, Windows PE installer, Control Center and the `krb` command line.
 - `config/` — project defaults and safety policy, tweaks, protected items and texts, with JSON schemas.
-- `assets/` — the logo, icon pack, generated artwork (`tools/make_assets.py`) and the Poppins fonts.
+- `assets/` — the logo, icon pack, generated artwork (`tools/make_assets.py`) and the fonts.
 - `tests/` — Pester tests and the VM boot test.
 - `.github/workflows/` — checks and tests on Windows, including a VM boot test that builds a throwaway ISO and installs it. No ISO is published.
 

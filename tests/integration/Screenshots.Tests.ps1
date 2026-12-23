@@ -30,6 +30,33 @@ Describe 'Screens' {
         Add-Type -AssemblyName System.Drawing
         $first = [System.Drawing.Image]::FromFile($pages[0].FullName)
         try { "$($first.Width)x$($first.Height)" | Should -Be $Size } finally { $first.Dispose() }
+
+        # The opening screen, compiled and drawn by Windows PowerShell 5.1 as in Windows PE.
+        $frames = @(Get-ChildItem -Path (Join-Path $folder 'splash') -Filter *.png | Sort-Object Name)
+        $frames.Count | Should -Be 6
+        $width, $height = $Size -split 'x' | ForEach-Object { [int] $_ }
+        $scale = [math]::Min($width / 958, $height / 742)
+        $left = ($width - 958 * $scale) / 2
+        $top = ($height - 742 * $scale) / 2
+        $start = New-Object System.Drawing.Bitmap($frames[0].FullName)
+        $lit = New-Object System.Drawing.Bitmap($frames[2].FullName)
+        $end = New-Object System.Drawing.Bitmap($frames[-1].FullName)
+        try {
+            "$($end.Width)x$($end.Height)" | Should -Be $Size
+            # The progress bar (middle at 673 of the 742-unit stage): not there at first, full at the end.
+            $bar = [int] [math]::Floor($top + 673.4 * $scale)
+            $start.GetPixel([int] ($width / 2), $bar).GetBrightness() | Should -BeLessThan 0.1
+            $end.GetPixel([int] ($width / 2), $bar).GetBrightness() | Should -BeGreaterThan 0.6
+            # The light in the K (at 1.9 s) brightens part of the glass.
+            $brighter = 0
+            foreach ($u in 0..107) {
+                foreach ($v in 0..115) {
+                    $x = [int] ($left + (264 + 4 * $u) * $scale); $y = [int] ($top + (104 + 4 * $v) * $scale)
+                    if ($lit.GetPixel($x, $y).GetBrightness() - $start.GetPixel($x, $y).GetBrightness() -gt 0.25) { $brighter++ }
+                }
+            }
+            $brighter | Should -BeGreaterThan 60
+        } finally { $start.Dispose(); $lit.Dispose(); $end.Dispose() }
     }
 
     It 'renders every Control Center page from the installed layout' {

@@ -87,7 +87,10 @@ function Start-FromDvd {
         $patterns = [ordered]@{}
         foreach ($name in $Expect.Keys) { $patterns[$name] = $Expect[$name] }
         $patterns.failed = 'No operating system|boot failed|Boot Summary|Start PXE|Reboot and Select|operating system wasn'
-        try { $seen = Wait-KrbVmScreen -Stage 'boot' -TimeoutMinutes 6 -Pattern $patterns }
+        # The installer's opening screen lasts seconds: look often, and keep a picture of it (the only
+        # screen that shows the name and nothing else).
+        $opening = @{ 'opening' = '^(?!.*(Starting|wait|Install|Repair|Next)).*K\s*R\s*B\W{0,5}W' }
+        try { $seen = Wait-KrbVmScreen -Stage 'boot' -TimeoutMinutes 6 -Pattern $patterns -IntervalSeconds 1 -Keep $opening }
         catch { $seen = 'timeout' }
         if ($Expect.Contains($seen)) { return $seen }
         Write-KrbVmLog "Boot attempt $attempt did not reach the DVD's screen ($seen)."
@@ -421,6 +424,9 @@ function Test-InstalledSystem {
     Add-Check 'First restore point created' ((& $log 'first-logon.log') -match 'Restore point \d+ created') (@($facts.RestorePoints) -join '; ')
     Add-Check 'First sign-in look applied' ((& $log 'first-run.log') -match 'First sign-in settings applied')
     Add-Check 'Installer log kept with the installation; installer had the keyboard' ((& $log 'installer.log') -match 'Installer has the keyboard: True')
+    $opening = [regex]::Match((& $log 'installer.log'), 'Opening screen (\w+) after [\d.,]+ s: (\d+) frames, [\d.,]+ ms to draw each, had the keyboard: (\w+)')
+    Add-Check 'The opening screen played smoothly before the first page' ($opening.Success -and $opening.Groups[1].Value -eq 'played' -and [int] $opening.Groups[2].Value -ge 60) $opening.Value
+    Add-Check 'The opening screen had the keyboard, so a key skips it' ($opening.Success -and $opening.Groups[3].Value -eq 'True')
     $errors = @(foreach ($name in $facts.Logs.Keys) { $facts.Logs[$name] -split "`r?`n" | Where-Object { $_ -match '\[ERROR\]' } | ForEach-Object { "$name $_" } })
     Add-Check 'No errors in the KRB logs' ($errors.Count -eq 0) (@($errors | Select-Object -First 5) -join ' | ')
     Add-Check 'krb health reports no failures' ($facts.HealthExit -eq 0) "exit $($facts.HealthExit)"

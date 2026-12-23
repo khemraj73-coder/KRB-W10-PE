@@ -92,7 +92,8 @@ Describe 'Build outputs' {
     It 'generates the Windows PE installer folder with everything it loads' {
         $krb = Join-Path $TestDrive 'winpe\krb'
         Copy-KrbWinPePayload -Destination $krb
-        foreach ($file in 'installer\Start-KrbInstaller.ps1', 'installer\KrbInstall.Core.psm1', 'installer\KrbCommon.psm1', 'installer\start-installer.cmd', 'config\strings.json', 'config\profile.json', 'assets\branding\krb-mark-256.png', 'assets\fonts\Poppins-Regular.ttf') {
+        foreach ($file in 'installer\Start-KrbInstaller.ps1', 'installer\KrbInstall.Core.psm1', 'installer\KrbCommon.psm1', 'installer\KrbSplash.cs', 'installer\start-installer.cmd', 'config\strings.json', 'config\profile.json',
+            'assets\branding\krb-mark-256.png', 'assets\branding\krb-logo-source.jpg', 'assets\fonts\Poppins-Regular.ttf', 'assets\splash\Montserrat-Regular.ttf') {
             Join-Path $krb $file | Should -Exist
         }
     }
