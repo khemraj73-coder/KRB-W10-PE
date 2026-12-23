@@ -38,8 +38,8 @@ The script writes multi-resolution ICO files to `dist/icons/glass-fluent`. It do
 - Hover animation belongs to the desktop shell/theme layer, not the icon file.
 - No icon uses a perpetual animation, video, or heavy blur.
 - Keep native Windows security and accessibility indicators visible.
-- The Nepali cultural mark is reserved for the KRB-W10-PE brand/logo and selected wallpaper elements, not repeated across utility icons.
+- The brand mark (the Liquid Glass Monogram) is not repeated across utility icons; only the KRB Control Center icon uses it.
 
 ## Status
 
-SVG artwork is committed source. ICO output is generated locally; no binary Windows icon has been installed on a PC by this repository commit.
+SVG artwork is committed source. `tools/make_assets.py` renders the desktop icons of the KRB build from this pack: desktop (This PC), home (user folder), network and recycle-bin (empty, plus a full variant with paper). The other icons can be built with `scripts/Build-IconPack.ps1`.

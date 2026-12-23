@@ -7,12 +7,18 @@ First version of KRB-W10-PE for Windows 10 Pro 22H2 x64.
 - One-command ISO builder for official Microsoft media, with BIOS and UEFI boot, a build manifest
   and SHA-256 checksum.
 - Branded installer front end for Windows PE in English and Nepali, with explicit disk erase
-  confirmation.
-- Original KRB-W10-PE artwork: liquid-glass monogram, black wordmark, wallpapers, icons,
-  notification chime and dark theme.
+  confirmation and Nepal time by default.
+- The Liquid Glass Monogram identity: black, silver and ice-blue theme, Liquid Glass and Himalayan
+  wallpapers, Glass Fluent desktop icons and a singing-bowl notification chime.
 - Reversible Standard and Lite tuning profiles, `krb` command line and KRB Control Center with
   Bikram Sambat date.
 - Health check, performance measurement, restore points and reinstallation of removed apps.
+- User guides in English and Nepali that open as pages in the browser.
+
+The VM boot test builds the ISO from Microsoft's Windows 10 22H2 files and installs it in Hyper-V
+virtual machines, UEFI with Secure Boot and legacy BIOS. It checks the desktop, drivers, security
+settings, undo and Windows recovery. It has not been tested on physical computers or from a USB
+drive.
 
 The builder writes a SHA-256 file next to each ISO. No ISO is published: build it from your own
 media. See KNOWN-ISSUES.md for what has and has not been tested.

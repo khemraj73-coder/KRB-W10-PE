@@ -2,10 +2,10 @@
 
 Nepali version: USER-GUIDE.ne.md (Start menu: "KRB User Guide (Nepali)").
 
-KRB-W10-PE is Windows 10 Pro 22H2 with a Nepali-inspired look and careful settings that you can
-undo. It is built on your own PC from official Microsoft installation media. It is not a new
-operating system and is not made or endorsed by Microsoft. You need your own Windows 10 Pro
-licence.
+KRB-W10-PE is Windows 10 Pro 22H2 with its own black-and-ice-blue look, Nepali language and
+Himalayan wallpapers, and careful settings that you can undo. It is built on your own PC from
+official Microsoft installation media. It is not a new operating system and is not made or endorsed
+by Microsoft. You need your own Windows 10 Pro licence.
 
 ## Windows 10 support has ended
 
@@ -60,7 +60,8 @@ If something goes wrong, the installer shows the error and can copy the logs to 
 
 ## After the first sign-in
 
-New accounts get the KRB wallpaper, dark theme with a saffron accent, icons and Start layout.
+New accounts get the Liquid Glass wallpaper, dark theme with an ice-blue accent, icons and Start
+layout.
 Open the KRB Control Center from the Start menu or by right-clicking the desktop.
 
 ## KRB Control Center
@@ -68,7 +69,8 @@ Open the KRB Control Center from the Start menu or by right-clicking the desktop
 - Home: memory use, system check, performance measurement, restore point, Windows Update and
   this guide.
 - Settings: every KRB change and whether it is on. Apply or undo the ticked ones, or undo all.
-- Appearance: visual effects (Glass, Lite or Windows default) and wallpapers.
+- Appearance: visual effects (Glass, Lite or Windows default) and wallpapers (Liquid Glass, Himal
+  Dawn, Himal Night, Graphite).
 - Apps: reinstall apps that KRB removed.
 
 ## The krb command
@@ -80,7 +82,7 @@ Open Command Prompt or PowerShell and type:
     krb apply -Profile lite         switch to the Lite profile
     krb rollback                    undo everything KRB changed
     krb effects on|off|windows      Glass, Lite or Windows visual effects
-    krb wallpaper dawn|night|graphite
+    krb wallpaper glass|dawn|night|graphite
     krb restorepoint                create a System Restore point
     krb apps list                   apps that KRB removed
     krb apps restore <name|all>     reinstall them from the Microsoft Store

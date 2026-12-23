@@ -14,11 +14,23 @@ building in CI is the VM boot test below.
 
 Approved by the owner on 2026-12-22. The "VM boot test" workflow checks what unit and integration
 tests cannot: on a temporary runner it downloads Windows 10 22H2 from Microsoft (the files the Media
-Creation Tool uses), builds a test ISO, installs it in a Secure Boot Hyper-V VM without network and
+Creation Tool uses), builds a test ISO, installs it in a Hyper-V VM with no network adapter and
 checks the installed system. Windows files are never uploaded, cached or committed; only
 screenshots, logs and check results leave the runner, which is discarded after the job. To get past
 Microsoft's account screens, the test adds a local account to the answer file on the VM's disk; the
 product's own answer file is unchanged.
+
+It runs three installations: KRB on UEFI with 4 GB (Lite profile), KRB on legacy BIOS with 8 GB
+(Standard profile) and unchanged Windows 10 Pro with 4 GB as the memory baseline. A NAT network is
+connected only for the network and Windows Update checks.
+
+## Identity: Liquid Glass
+
+On 2026-12-22 the owner replaced the earlier gold स्वस्तिक mark with the Liquid Glass Monogram
+(docs/VISUAL-IDENTITY.md). The interface uses the same black, silver and ice-blue, and the desktop
+icons come from the owner's Glass Fluent pack. The Nepali character stays in the language, the
+Bikram Sambat date, Nepal time and the Himalayan wallpapers. The SVG masters in assets/branding are
+the source of truth for the logo.
 
 ## Installer: a front end, then Microsoft's Setup
 

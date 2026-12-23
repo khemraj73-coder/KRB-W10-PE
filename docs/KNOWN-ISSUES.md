@@ -2,11 +2,14 @@
 
 ## Testing
 
-- The finished ISO has not yet been booted or installed in a virtual machine or on a PC. Test it in
-  a VM (UEFI and BIOS) before using it on a real computer, and back up first.
-- The automated tests run on Windows Server 2022, not on Windows 10 Pro. They render the
-  installer and Control Center screens, apply and roll back the settings and run the setup-time
-  scripts, but they do not build an ISO from real media.
+- Installation has been tested only in Hyper-V virtual machines: UEFI with Secure Boot (4 GB, Lite)
+  and legacy BIOS (8 GB, Standard), with Microsoft's English (United States) 22H2 media. Not
+  tested: physical computers, booting from a USB drive, printing, Wi-Fi, Bluetooth, and the "Keep my
+  partitions" and "Standard Windows Setup" routes. Try it in a VM first, and back up before
+  installing on a real computer.
+- The unit and integration tests run on Windows Server 2022. The VM boot test makes its own Windows
+  10 ISO from the files the Media Creation Tool downloads; it has not used an ISO downloaded from
+  Microsoft.
 
 ## Installation
 

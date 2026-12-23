@@ -20,5 +20,7 @@ Never silently wipe a disk. Require explicit confirmation before destructive ope
 Implemented in `src/installer/`: `winpeshl.ini` in the Windows Setup boot image starts the KRB
 front end (welcome, system check, edition and profile, disk with typed ERASE confirmation,
 install), which writes an answer file and hands off to Windows Setup. Its logic is unit-tested and
-its screens are rendered on Windows Server 2022 in CI. It has **not yet been booted in Windows PE
-or used to install Windows**.
+its screens are rendered on Windows Server 2022 in CI. The VM boot test boots it in Windows PE on
+BIOS and UEFI (Secure Boot), drives the "Erase one disk" route with the keyboard and checks the
+installed system. The "Keep my partitions" and "Standard Windows Setup" routes and real hardware
+are untested.
