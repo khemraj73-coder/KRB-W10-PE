@@ -4,16 +4,21 @@
 Premium, calm Modern Glass + Minimal. The product should feel like a coherent personal OS identity, not a superficial icon pack.
 
 ## Palette
-- Graphite background: #17191D
-- Elevated surface: #242830
-- Warm ivory: #F4F0E7
-- Saffron/gold accent: #D69A35
-- Muted blue-grey: #8CA9B8
+Black, silver and ice-blue, from the Liquid Glass identity. `config/profile.json` holds the values
+the installer and Control Center use.
 
-Use accents sparingly and maintain readable contrast. Avoid text over busy wallpaper.
+- Background: #0E1116 (side panels #07090D)
+- Elevated surface: #1A2029
+- Text: #EEF3F8; muted text: #A9B6C4
+- Ice-blue accent: #9BD0F5, with dark text on it
+- Windows accent colour (white text on it): #2F74B5
+- Silver blue-grey for quiet borders: #8CA9B8
 
-## Cultural identity
-Use an original, traditional auspicious Nepali/Hindu-Buddhist स्वस्तिक mark with respectful context. Avoid Nazi/Hakenkreuz associations, militaristic framing, or copied political imagery. It is a cultural motif, not a substitute for clear KRB-W10-PE branding.
+Use accents sparingly and maintain readable contrast. Avoid text over busy wallpaper. The Himalayan
+wallpapers keep their own colours.
+
+## Brand identity
+The primary logo is the **Liquid Glass Monogram**: an original continuous glass-ribbon mark with a cool silver/ice-blue finish, on a deep black canvas. The exact wordmark is `KRB-W10-PE`. Do not reintroduce the previous gold cultural-symbol logo into primary branding. See [VISUAL-IDENTITY.md](VISUAL-IDENTITY.md) for asset usage and placement rules.
 
 ## Effects and typography
 Use subtle translucency, fine borders, soft shadows, and restrained transitions. Provide opaque surfaces and reduced motion on low-memory or accessibility-sensitive systems. Avoid live video wallpaper and GPU-heavy blur. Use legible fonts with Devanagari support.

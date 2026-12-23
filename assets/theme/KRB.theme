@@ -1,0 +1,37 @@
+; KRB-W10-PE theme: black and ice-blue (Liquid Glass). Applied to new accounts; change it at any time
+; in Settings > Personalization.
+
+[Theme]
+DisplayName=KRB-W10-PE
+
+[CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}\DefaultIcon]
+DefaultValue=%ProgramFiles%\KRB\assets\icons\this-pc.ico,0
+
+[CLSID\{59031A47-3F72-44A7-89C5-5595FE6B30EE}\DefaultIcon]
+DefaultValue=%ProgramFiles%\KRB\assets\icons\user-folder.ico,0
+
+[CLSID\{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}\DefaultIcon]
+DefaultValue=%ProgramFiles%\KRB\assets\icons\network.ico,0
+
+[CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\DefaultIcon]
+Full=%ProgramFiles%\KRB\assets\icons\bin-full.ico,0
+Empty=%ProgramFiles%\KRB\assets\icons\bin-empty.ico,0
+
+[Control Panel\Desktop]
+Wallpaper=%ProgramFiles%\KRB\assets\wallpapers\krb-liquid-glass-1920x1080.jpg
+TileWallpaper=0
+WallpaperStyle=10
+Pattern=
+
+[VisualStyles]
+Path=%SystemRoot%\Resources\Themes\Aero\Aero.msstyles
+ColorStyle=NormalColor
+Size=NormalSize
+AutoColorization=0
+ColorizationColor=0XC42F74B5
+VisualStyleVersion=10
+SystemMode=Dark
+AppMode=Dark
+
+[MasterThemeSelector]
+MTSM=RJSPBS

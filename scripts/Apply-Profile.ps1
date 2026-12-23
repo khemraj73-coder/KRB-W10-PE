@@ -1,15 +1,24 @@
+<#
+.SYNOPSIS
+    Dark theme with subtle transparency for the current user. Reversible.
+.DESCRIPTION
+    Appearance only; no security settings are touched. The previous values are recorded in the
+    KRB journal, so Restore-Profile.ps1 (or 'krb rollback') puts back exactly what was there.
+#>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param()
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-# Reversible per-user appearance preferences only. No security services are changed.
-$key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
-if (-not (Test-Path $key)) { New-Item -Path $key -Force | Out-Null }
+$repo = Split-Path -Parent $PSScriptRoot
+Import-Module (Join-Path $repo 'src\common\KrbCommon.psm1') -DisableNameChecking
+Import-Module (Join-Path $repo 'src\runtime\KrbTweaks.psm1') -DisableNameChecking
 
 if ($PSCmdlet.ShouldProcess('Current user appearance settings', 'Enable subtle transparency and dark theme')) {
-    Set-ItemProperty -Path $key -Name EnableTransparency -Type DWord -Value 1
-    Set-ItemProperty -Path $key -Name AppsUseLightTheme -Type DWord -Value 0
-    Set-ItemProperty -Path $key -Name SystemUsesLightTheme -Type DWord -Value 0
+    $catalog = Get-KrbCatalog
+    $tweaks = @($catalog.Tweaks | Where-Object { 'appearance.dark-glass', 'appearance.transparency' -contains $_.id })
+    $results = @(Invoke-KrbApply -Tweaks $tweaks -Catalog $catalog -Scope User -Live -JournalPath (Get-KrbJournalPath User) -BaselineJournalPath (Get-KrbJournalPath DefaultUser))
+    Send-KrbSettingChange
+    if (@($results | Where-Object { $_.Failed }).Count) { throw 'Some appearance settings could not be changed. See the messages above.' }
     Write-Output 'KRB-W10-PE appearance preferences applied for the current user.'
 }

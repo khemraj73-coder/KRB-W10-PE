@@ -1,0 +1,81 @@
+{
+  "$schema": "./schema/visual-effects.schema.json",
+  "description": "Single source of truth for the effects switch. Glass is the KRB default.",
+  "presets": {
+    "Glass": {
+      "title": "Glass (KRB default)",
+      "description": "Transparency on, animations off, smooth fonts.",
+      "spi": {
+        "windowAnimations": false,
+        "clientAreaAnimations": false,
+        "dragFullWindows": true,
+        "fontSmoothing": true,
+        "menuAnimation": false,
+        "menuShowDelayMs": 200
+      },
+      "registry": [
+        { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "name": "EnableTransparency", "kind": "DWord", "value": 1 },
+        { "key": "Control Panel\\Desktop", "name": "UserPreferencesMask", "kind": "Binary", "value": "9012038010000000" },
+        { "key": "Control Panel\\Desktop", "name": "DragFullWindows", "kind": "String", "value": "1" },
+        { "key": "Control Panel\\Desktop", "name": "FontSmoothing", "kind": "String", "value": "2" },
+        { "key": "Control Panel\\Desktop", "name": "MenuShowDelay", "kind": "String", "value": "200" },
+        { "key": "Control Panel\\Desktop\\WindowMetrics", "name": "MinAnimate", "kind": "String", "value": "0" },
+        { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "TaskbarAnimations", "kind": "DWord", "value": 0 },
+        { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "ListviewAlphaSelect", "kind": "DWord", "value": 1 },
+        { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "ListviewShadow", "kind": "DWord", "value": 1 },
+        { "key": "Software\\Microsoft\\Windows\\DWM", "name": "EnableAeroPeek", "kind": "DWord", "value": 1 },
+        { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects", "name": "VisualFXSetting", "kind": "DWord", "value": 3 }
+      ]
+    },
+    "Lite": {
+      "title": "Lite (fastest)",
+      "description": "No transparency, animations or shadows. Fonts stay smooth for readability.",
+      "spi": {
+        "windowAnimations": false,
+        "clientAreaAnimations": false,
+        "dragFullWindows": false,
+        "fontSmoothing": true,
+        "menuAnimation": false,
+        "menuShowDelayMs": 100
+      },
+      "registry": [
+        { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "name": "EnableTransparency", "kind": "DWord", "value": 0 },
+        { "key": "Control Panel\\Desktop", "name": "UserPreferencesMask", "kind": "Binary", "value": "9012038010000000" },
+        { "key": "Control Panel\\Desktop", "name": "DragFullWindows", "kind": "String", "value": "0" },
+        { "key": "Control Panel\\Desktop", "name": "FontSmoothing", "kind": "String", "value": "2" },
+        { "key": "Control Panel\\Desktop", "name": "MenuShowDelay", "kind": "String", "value": "100" },
+        { "key": "Control Panel\\Desktop\\WindowMetrics", "name": "MinAnimate", "kind": "String", "value": "0" },
+        { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "TaskbarAnimations", "kind": "DWord", "value": 0 },
+        { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "ListviewAlphaSelect", "kind": "DWord", "value": 0 },
+        { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "ListviewShadow", "kind": "DWord", "value": 0 },
+        { "key": "Software\\Microsoft\\Windows\\DWM", "name": "EnableAeroPeek", "kind": "DWord", "value": 0 },
+        { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects", "name": "VisualFXSetting", "kind": "DWord", "value": 3 }
+      ]
+    },
+    "Windows": {
+      "title": "Windows default",
+      "description": "Windows 10 standard effects.",
+      "spi": {
+        "windowAnimations": true,
+        "clientAreaAnimations": true,
+        "dragFullWindows": true,
+        "fontSmoothing": true,
+        "menuAnimation": true,
+        "menuShowDelayMs": 400
+      },
+      "registry": [
+        { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "name": "EnableTransparency", "kind": "DWord", "value": 1 },
+        { "key": "Control Panel\\Desktop", "name": "UserPreferencesMask", "kind": "Binary", "value": "9E3E078012000000" },
+        { "key": "Control Panel\\Desktop", "name": "DragFullWindows", "kind": "String", "value": "1" },
+        { "key": "Control Panel\\Desktop", "name": "FontSmoothing", "kind": "String", "value": "2" },
+        { "key": "Control Panel\\Desktop", "name": "MenuShowDelay", "kind": "String", "value": "400" },
+        { "key": "Control Panel\\Desktop\\WindowMetrics", "name": "MinAnimate", "kind": "String", "value": "1" },
+        { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "TaskbarAnimations", "kind": "DWord", "value": 1 },
+        { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "ListviewAlphaSelect", "kind": "DWord", "value": 1 },
+        { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "ListviewShadow", "kind": "DWord", "value": 1 },
+        { "key": "Software\\Microsoft\\Windows\\DWM", "name": "EnableAeroPeek", "kind": "DWord", "value": 1 },
+        { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects", "name": "VisualFXSetting", "kind": "DWord", "value": 0 }
+      ]
+    }
+  }
+}

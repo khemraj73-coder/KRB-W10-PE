@@ -1,25 +1,39 @@
 # KRB-W10-PE
 
-**KRB-W10-PE** is a personal, lightweight Windows 10 Pro customization project focused on a distinctive Nepali-inspired visual identity, a redesigned installation experience, reversible performance tuning, and safe, reproducible builds.
+**KRB-W10-PE** is a personal, lightweight Windows 10 Pro customization project with its own Liquid Glass visual identity, Nepali language support, a redesigned installation experience, reversible performance tuning, and safe, reproducible builds.
 
 > **Important:** This project does not include Windows binaries, activation keys, Microsoft proprietary assets, or a prebuilt Windows ISO. Build locally from official Microsoft installation media and use a valid license. Windows 10 reached end of support on 14 October 2025; eligible devices should enroll in Microsoft's Extended Security Updates (ESU) or move to a supported Windows release.
 
 ## Vision
 
 - A completely reimagined, premium installation experience from the first bootable screen.
-- A tasteful Nepali cultural identity using the traditional auspicious **Swastika (स्वस्तिक)** motif—not the Nazi Hakenkreuz.
-- A modern glass/minimal visual system with deep charcoal, warm ivory, and restrained saffron accents.
+- The **Liquid Glass Monogram** identity, with the Nepali language, Bikram Sambat dates, Nepal time and Himalayan wallpapers.
+- A modern glass/minimal visual system in black, silver and ice-blue.
 - A responsive, low-overhead desktop theme suitable for a 4 GB RAM computer.
 - Conservative, reversible system tuning. Security, Windows Update, Defender, Firewall, networking, audio, USB, printing, accessibility, and recovery must remain functional.
 - Reproducible scripts, checksums, documentation, and validation in GitHub Actions.
 
+## Quick start
+
+On a Windows 10 or 11 x64 PC with the Windows ADK 2004 and its Windows PE add-on, in Windows
+PowerShell **run as administrator**:
+
+    Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+    .\scripts\Build-ISO.ps1 -IsoPath C:\ISO\Win10_22H2_English_x64.iso
+
+The ISO, its SHA-256 and a build manifest appear in `out\`. Test it in a virtual machine first.
+
+- [Build guide](docs/BUILD-GUIDE.md): requirements, options and a validation checklist
+- [User guide](docs/USER-GUIDE.md) · [नेपाली](docs/USER-GUIDE.ne.md): installing and using KRB
+- [Known issues](docs/KNOWN-ISSUES.md) · [Release notes](docs/RELEASE-NOTES.md) · [Design decisions](docs/DECISIONS.md) · [Performance](docs/PERFORMANCE.md) · [Third-party notices](docs/THIRD-PARTY-NOTICES.md) · [Roadmap](docs/ROADMAP.md)
+
 ## Current design direction
 
-See [docs/VISUAL-DESIGN-SYSTEM.md](docs/VISUAL-DESIGN-SYSTEM.md) and [docs/INSTALLER-EXPERIENCE.md](docs/INSTALLER-EXPERIENCE.md).
+The primary identity now uses the supplied **Liquid Glass Monogram** reference: a translucent silver/ice-blue ribbon mark on a deep-black canvas with the `KRB-W10-PE` wordmark. SVG masters are in `assets/branding/`; see [Visual Identity](docs/VISUAL-IDENTITY.md), [Visual Design System](docs/VISUAL-DESIGN-SYSTEM.md), and [Installer Experience](docs/INSTALLER-EXPERIENCE.md).
 
 ## Glass Fluent Hybrid icon pack
 
-Original Glass Fluent Hybrid SVG artwork is in [`assets/icons/glass-fluent/`](assets/icons/glass-fluent/). Build multi-resolution Windows `.ico` files locally with `scripts/Build-IconPack.ps1` (requires ImageMagick). The builder only creates icon files; it does not change registry settings or Windows system files. See the icon pack README for details.
+Original Glass Fluent Hybrid SVG artwork is in [`assets/icons/glass-fluent/`](assets/icons/glass-fluent/). Build multi-resolution Windows `.ico` files locally with `scripts/Build-IconPack.ps1` (requires ImageMagick). The builder only creates icon files; it does not change registry settings or Windows system files. The KRB build uses the pack's desktop icons (This PC, user folder, network and Recycle Bin). See the icon pack README for details.
 
 ## Master implementation prompt
 
@@ -31,10 +45,14 @@ The project uses official Windows 10 Pro 22H2 x64 media as its base. Windows ADK
 
 ## Repository contents
 
-- `config/profile.json` — project defaults and safety policy.
-- `docs/` — design, installation UX, roadmap, and build notes.
-- `scripts/` — reversible configuration and validation scripts.
-- `.github/workflows/` — static validation. ISO generation is local, not performed in GitHub Actions.
+- `scripts/Build-ISO.ps1` — the one-command ISO builder.
+- `scripts/Apply-Profile.ps1`, `Restore-Profile.ps1` — switch the dark glass look on a running PC and back.
+- `scripts/Test-System.ps1` — quick read-only system summary (`krb health` checks much more).
+- `src/` — builder, Windows PE installer, Control Center and the `krb` command line.
+- `config/` — project defaults and safety policy, tweaks, protected items and texts, with JSON schemas.
+- `assets/` — logo masters, icon pack, generated artwork (`tools/make_assets.py`) and the Poppins fonts.
+- `tests/` — Pester tests and the VM boot test.
+- `.github/workflows/` — checks and tests on Windows, including a VM boot test that builds a throwaway ISO and installs it. No ISO is published.
 
 ## Safety and licensing
 
@@ -46,4 +64,13 @@ The project uses official Windows 10 Pro 22H2 x64 media as its base. Windows ADK
 
 ## Status
 
-The Glass Fluent Hybrid SVG source icon pack and local ICO builder are committed. The wider installer and desktop-shell transformation remain in development. A script passing static validation is not proof that a Windows ISO installs successfully. Real VM and hardware testing is required before calling a release stable.
+Version 1.0.0. The VM boot test builds the ISO from a Windows 10 22H2 ISO (made from Microsoft's
+download), installs it in Hyper-V virtual machines (UEFI with Secure Boot and 4 GB RAM; legacy BIOS
+with 8 GB) and checks the desktop, drivers, security settings, undo and Windows recovery. At 4 GB,
+KRB ran 16 fewer processes than unchanged Windows 10 Pro and committed less memory
+([Performance](docs/PERFORMANCE.md)).
+
+It has **not** been tested on physical computers or from a USB drive; printing, Wi-Fi, Bluetooth and
+the "Keep my partitions" and "Standard Windows Setup" routes are untested
+([Known issues](docs/KNOWN-ISSUES.md)). Try it in a virtual machine and back up before installing on
+a real PC.

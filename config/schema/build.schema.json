@@ -1,0 +1,145 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "KRB build settings",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.]+)?$"
+    },
+    "defaultTweakProfile": {
+      "enum": [
+        "standard",
+        "lite"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "editionId": {
+          "const": "Professional"
+        },
+        "editionName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "architecture": {
+          "const": 9
+        },
+        "builds": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 1
+        },
+        "requiredCurrentBuild": {
+          "type": "integer"
+        },
+        "requiredDisplayVersion": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "editionId",
+        "editionName",
+        "architecture",
+        "builds",
+        "requiredCurrentBuild",
+        "requiredDisplayVersion"
+      ],
+      "additionalProperties": false
+    },
+    "adk": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "adkUrl": {
+          "type": "string",
+          "pattern": "^https://"
+        },
+        "winpeAddonUrl": {
+          "type": "string",
+          "pattern": "^https://"
+        }
+      },
+      "required": [
+        "name",
+        "adkUrl",
+        "winpeAddonUrl"
+      ],
+      "additionalProperties": false
+    },
+    "winpe": {
+      "type": "object",
+      "properties": {
+        "optionalComponents": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^WinPE-[A-Za-z]+$"
+          }
+        },
+        "language": {
+          "type": "string",
+          "pattern": "^[a-z]{2}-[a-z]{2}$"
+        },
+        "scratchSpaceMB": {
+          "enum": [
+            32,
+            64,
+            128,
+            256,
+            512
+          ]
+        }
+      },
+      "required": [
+        "optionalComponents",
+        "language",
+        "scratchSpaceMB"
+      ],
+      "additionalProperties": false
+    },
+    "minimumFreeSpaceGB": {
+      "type": "integer",
+      "minimum": 10
+    },
+    "iso": {
+      "type": "object",
+      "properties": {
+        "volumeLabel": {
+          "type": "string",
+          "pattern": "^[A-Z0-9_]{1,32}$"
+        },
+        "fileName": {
+          "type": "string",
+          "pattern": "\\{version\\}.*\\.iso$"
+        }
+      },
+      "required": [
+        "volumeLabel",
+        "fileName"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "$schema",
+    "version",
+    "defaultTweakProfile",
+    "source",
+    "adk",
+    "winpe",
+    "minimumFreeSpaceGB",
+    "iso"
+  ],
+  "additionalProperties": false
+}

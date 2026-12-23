@@ -1,0 +1,36 @@
+{
+  "$schema": "./schema/build.schema.json",
+  "version": "1.0.0",
+  "defaultTweakProfile": "standard",
+  "source": {
+    "editionId": "Professional",
+    "editionName": "Windows 10 Pro",
+    "architecture": 9,
+    "builds": [19041, 19042, 19043, 19044, 19045],
+    "requiredCurrentBuild": 19045,
+    "requiredDisplayVersion": "22H2"
+  },
+  "adk": {
+    "name": "Windows ADK for Windows 10, version 2004 (10.1.19041)",
+    "adkUrl": "https://go.microsoft.com/fwlink/?linkid=2120254",
+    "winpeAddonUrl": "https://go.microsoft.com/fwlink/?linkid=2120253"
+  },
+  "winpe": {
+    "optionalComponents": [
+      "WinPE-WMI",
+      "WinPE-NetFx",
+      "WinPE-Scripting",
+      "WinPE-PowerShell",
+      "WinPE-StorageWMI",
+      "WinPE-DismCmdlets",
+      "WinPE-SecureBootCmdlets"
+    ],
+    "language": "en-us",
+    "scratchSpaceMB": 512
+  },
+  "minimumFreeSpaceGB": 25,
+  "iso": {
+    "volumeLabel": "KRB_W10_PE",
+    "fileName": "KRB-W10-PE-{version}-x64-en-us.iso"
+  }
+}

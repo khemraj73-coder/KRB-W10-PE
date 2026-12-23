@@ -1,0 +1,39 @@
+# Windows media and images must never be committed
+*.iso
+*.img
+*.wim
+*.esd
+*.swm
+*.vhd
+*.vhdx
+*.ppkg
+*.cab
+*.msu
+
+# Keys, certificates and secrets
+*.pfx
+*.p12
+*.pvk
+*.key
+*.pem
+productkey*.txt
+pid.txt
+
+# Build and test output
+/out/
+/work/
+/logs/
+/test-results/
+*.log
+*.sha256
+
+# Tooling
+node_modules/
+__pycache__/
+.venv/
+
+# Editors / OS
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini

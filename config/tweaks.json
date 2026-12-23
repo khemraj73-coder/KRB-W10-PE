@@ -1,0 +1,405 @@
+{
+  "$schema": "./schema/tweaks.schema.json",
+  "schemaVersion": 1,
+  "profiles": {
+    "standard": {
+      "title": "Standard",
+      "description": "KRB look plus conservative, reversible tuning. Glass transparency, animations off.",
+      "includes": ["standard"],
+      "effectsPreset": "Glass"
+    },
+    "lite": {
+      "title": "Lite",
+      "description": "Standard plus stronger memory savings for 4 GB PCs: opaque surfaces, fewer background services. Some features run less often.",
+      "includes": ["standard", "lite"],
+      "effectsPreset": "Lite"
+    }
+  },
+  "tweaks": [
+    {
+      "id": "appearance.dark-glass",
+      "title": "Dark glass surfaces",
+      "description": "Dark mode for Windows and apps with transparency on Start, taskbar and Action Center.",
+      "category": "appearance",
+      "profile": "standard",
+      "operations": [
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "name": "AppsUseLightTheme", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "name": "SystemUsesLightTheme", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "name": "ColorPrevalence", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "appearance.ice-accent",
+      "title": "Ice-blue accent colour",
+      "description": "Ice-blue (#2F74B5) highlights for selections, toggles and links.",
+      "category": "appearance",
+      "profile": "standard",
+      "operations": [
+        { "type": "registry", "hive": "HKCU", "key": "Control Panel\\Desktop", "name": "AutoColorization", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\DWM", "name": "AccentColor", "kind": "DWord", "value": "0xFFB5742F" },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\DWM", "name": "ColorizationColor", "kind": "DWord", "value": "0xC42F74B5" },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\DWM", "name": "ColorizationAfterglow", "kind": "DWord", "value": "0xC42F74B5" },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\DWM", "name": "ColorPrevalence", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent", "name": "AccentColorMenu", "kind": "DWord", "value": "0xFFB5742F" },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent", "name": "StartColorMenu", "kind": "DWord", "value": "0xFF965F28" },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent", "name": "AccentPalette", "kind": "Binary", "value": "CBE6FA008FC8F2004C93D1002F74B500285F96001C467200102C4A008CA9B800" }
+      ]
+    },
+    {
+      "id": "appearance.wallpaper",
+      "title": "Liquid Glass wallpaper",
+      "description": "The KRB-W10-PE monogram on black. Himal Dawn, Himal Night and Graphite are also included.",
+      "category": "appearance",
+      "profile": "standard",
+      "operations": [
+        { "type": "registry", "hive": "HKCU", "key": "Control Panel\\Desktop", "name": "WallPaper", "kind": "String", "value": "%KRB_ROOT%\\assets\\wallpapers\\krb-liquid-glass-1920x1080.jpg" },
+        { "type": "registry", "hive": "HKCU", "key": "Control Panel\\Desktop", "name": "WallpaperStyle", "kind": "String", "value": "10" },
+        { "type": "registry", "hive": "HKCU", "key": "Control Panel\\Desktop", "name": "TileWallpaper", "kind": "String", "value": "0" }
+      ]
+    },
+    {
+      "id": "appearance.desktop-icons",
+      "title": "KRB desktop icons",
+      "description": "Shows This PC and Recycle Bin with original KRB icons.",
+      "category": "appearance",
+      "profile": "standard",
+      "operations": [
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel", "name": "{20D04FE0-3AEA-1069-A2D8-08002B30309D}", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\CLSID\\{20D04FE0-3AEA-1069-A2D8-08002B30309D}\\DefaultIcon", "name": "", "kind": "String", "value": "%KRB_ROOT%\\assets\\icons\\this-pc.ico,0" },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\CLSID\\{645FF040-5081-101B-9F08-00AA002F954E}\\DefaultIcon", "name": "", "kind": "String", "value": "%KRB_ROOT%\\assets\\icons\\bin-empty.ico,0" },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\CLSID\\{645FF040-5081-101B-9F08-00AA002F954E}\\DefaultIcon", "name": "empty", "kind": "String", "value": "%KRB_ROOT%\\assets\\icons\\bin-empty.ico,0" },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\CLSID\\{645FF040-5081-101B-9F08-00AA002F954E}\\DefaultIcon", "name": "full", "kind": "String", "value": "%KRB_ROOT%\\assets\\icons\\bin-full.ico,0" },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\CLSID\\{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}\\DefaultIcon", "name": "", "kind": "String", "value": "%KRB_ROOT%\\assets\\icons\\network.ico,0" },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\CLSID\\{59031A47-3F72-44A7-89C5-5595FE6B30EE}\\DefaultIcon", "name": "", "kind": "String", "value": "%KRB_ROOT%\\assets\\icons\\user-folder.ico,0" }
+      ]
+    },
+    {
+      "id": "appearance.notification-sound",
+      "title": "Singing-bowl notification chime",
+      "description": "Original soft chime for notifications.",
+      "category": "appearance",
+      "profile": "standard",
+      "operations": [
+        { "type": "registry", "hive": "HKCU", "key": "AppEvents\\Schemes\\Apps\\.Default\\Notification.Default\\.Current", "name": "", "kind": "String", "value": "%KRB_ROOT%\\assets\\sounds\\krb-chime.wav" }
+      ]
+    },
+    {
+      "id": "appearance.minimal-motion",
+      "title": "Minimal motion (Glass effects preset)",
+      "description": "Keeps glass transparency and font smoothing but turns window, menu and taskbar animations off.",
+      "category": "appearance",
+      "profile": "standard",
+      "operations": [
+        { "type": "visualEffects", "preset": "Glass" }
+      ]
+    },
+    {
+      "id": "appearance.lock-screen",
+      "title": "Himal Night lock screen",
+      "description": "Sets the KRB lock screen for your account. Change it any time in Settings > Personalization.",
+      "category": "appearance",
+      "profile": "standard",
+      "operations": [
+        { "type": "lockScreen", "path": "%KRB_ROOT%\\assets\\wallpapers\\krb-lock-screen-1920x1080.jpg" }
+      ]
+    },
+    {
+      "id": "appearance.default-theme",
+      "title": "KRB theme for new accounts",
+      "description": "New accounts start with the KRB-W10-PE theme. You can pick another theme in Settings > Personalization at any time.",
+      "category": "appearance",
+      "profile": "standard",
+      "operations": [
+        { "type": "registry", "hive": "HKLM", "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes", "name": "InstallTheme", "kind": "ExpandString", "value": "%SystemRoot%\\Resources\\Themes\\KRB.theme" }
+      ]
+    },
+    {
+      "id": "appearance.first-run",
+      "title": "Finish the look at first sign-in",
+      "description": "Each new account applies the effects, lock screen and wallpaper once, at its first sign-in.",
+      "category": "appearance",
+      "profile": "standard",
+      "defaultUserOnly": true,
+      "operations": [
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce", "name": "KrbFirstRun", "kind": "ExpandString", "value": "\"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \"%KRB_ROOT%\\runtime\\Invoke-KrbFirstRun.ps1\"" }
+      ]
+    },
+    {
+      "id": "appearance.transparency",
+      "title": "Glass transparency",
+      "description": "Transparency on Start, taskbar and Action Center. Included in the Glass effects preset.",
+      "category": "appearance",
+      "profile": "manual",
+      "operations": [
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "name": "EnableTransparency", "kind": "DWord", "value": 1 }
+      ]
+    },
+    {
+      "id": "branding.system-info",
+      "title": "KRB system information",
+      "description": "Shows KRB-W10-PE and the support link on the About and System pages.",
+      "category": "branding",
+      "profile": "standard",
+      "operations": [
+        { "type": "registry", "hive": "HKLM", "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\OEMInformation", "name": "Manufacturer", "kind": "String", "value": "KRB-W10-PE" },
+        { "type": "registry", "hive": "HKLM", "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\OEMInformation", "name": "Model", "kind": "String", "value": "Personal Edition (Windows 10 Pro 22H2)" },
+        { "type": "registry", "hive": "HKLM", "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\OEMInformation", "name": "SupportURL", "kind": "String", "value": "https://github.com/khemraj73-coder/KRB-W10-PE" },
+        { "type": "registry", "hive": "HKLM", "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\OEMInformation", "name": "Logo", "kind": "String", "value": "%KRB_ROOT%\\assets\\branding\\oemlogo.bmp" }
+      ]
+    },
+    {
+      "id": "explorer.show-extensions",
+      "title": "Show file name extensions",
+      "description": "Makes file types visible so that a fake document.pdf.exe is easier to spot.",
+      "category": "explorer",
+      "profile": "standard",
+      "operations": [
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "HideFileExt", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "explorer.open-this-pc",
+      "title": "File Explorer opens This PC",
+      "description": "Explorer starts at This PC instead of Quick access.",
+      "category": "explorer",
+      "profile": "standard",
+      "operations": [
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "LaunchTo", "kind": "DWord", "value": 1 }
+      ]
+    },
+    {
+      "id": "explorer.hide-3d-objects",
+      "title": "Hide the 3D Objects folder",
+      "description": "Removes 3D Objects from This PC. The folder itself is not deleted.",
+      "category": "explorer",
+      "profile": "standard",
+      "operations": [
+        { "type": "registry", "hive": "HKLM", "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FolderDescriptions\\{31C0DD25-9439-4F12-BF41-7FF4EDA38722}\\PropertyBag", "name": "ThisPCPolicy", "kind": "String", "value": "Hide" },
+        { "type": "registry", "hive": "HKLM", "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FolderDescriptions\\{31C0DD25-9439-4F12-BF41-7FF4EDA38722}\\PropertyBag", "name": "ThisPCPolicy", "kind": "String", "value": "Hide" }
+      ]
+    },
+    {
+      "id": "taskbar.minimal",
+      "title": "Minimal taskbar",
+      "description": "Search as an icon; Task View, Cortana, People and Meet Now buttons hidden.",
+      "category": "taskbar",
+      "profile": "standard",
+      "operations": [
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Search", "name": "SearchboxTaskbarMode", "kind": "DWord", "value": 1 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "ShowTaskViewButton", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "ShowCortanaButton", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\People", "name": "PeopleBand", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "name": "HideSCAMeetNow", "kind": "DWord", "value": 1 }
+      ]
+    },
+    {
+      "id": "shell.desktop-menu",
+      "title": "Desktop right-click: KRB Control Center",
+      "description": "Adds KRB Control Center to the desktop context menu.",
+      "category": "shell",
+      "profile": "standard",
+      "operations": [
+        { "type": "registry", "hive": "HKLM", "key": "SOFTWARE\\Classes\\DesktopBackground\\Shell\\KRB.ControlCenter", "name": "MUIVerb", "kind": "String", "value": "KRB Control Center" },
+        { "type": "registry", "hive": "HKLM", "key": "SOFTWARE\\Classes\\DesktopBackground\\Shell\\KRB.ControlCenter", "name": "Icon", "kind": "String", "value": "%KRB_ROOT%\\assets\\icons\\control-center.ico" },
+        { "type": "registry", "hive": "HKLM", "key": "SOFTWARE\\Classes\\DesktopBackground\\Shell\\KRB.ControlCenter", "name": "Position", "kind": "String", "value": "Bottom" },
+        { "type": "registry", "hive": "HKLM", "key": "SOFTWARE\\Classes\\DesktopBackground\\Shell\\KRB.ControlCenter\\command", "name": "", "kind": "String", "value": "\"%KRB_ROOT%\\runtime\\KrbLaunch.cmd\" ControlCenter" }
+      ]
+    },
+    {
+      "id": "content.no-suggestions",
+      "title": "No suggested apps, tips or ads",
+      "description": "Stops silent installs of promoted apps and hides suggestions in Start, Settings, Explorer and the lock screen.",
+      "category": "privacy",
+      "profile": "standard",
+      "operations": [
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SilentInstalledAppsEnabled", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SystemPaneSuggestionsEnabled", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SoftLandingEnabled", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "PreInstalledAppsEnabled", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "PreInstalledAppsEverEnabled", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "OemPreInstalledAppsEnabled", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SubscribedContent-310093Enabled", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SubscribedContent-338388Enabled", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SubscribedContent-338389Enabled", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SubscribedContent-338393Enabled", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SubscribedContent-353694Enabled", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SubscribedContent-353696Enabled", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "RotatingLockScreenEnabled", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "RotatingLockScreenOverlayEnabled", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\UserProfileEngagement", "name": "ScoobeSystemSettingEnabled", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "ShowSyncProviderNotifications", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "privacy.advertising-id",
+      "title": "Advertising ID off",
+      "description": "Apps cannot use the advertising ID.",
+      "category": "privacy",
+      "profile": "standard",
+      "operations": [
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo", "name": "Enabled", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Privacy", "name": "TailoredExperiencesWithDiagnosticDataEnabled", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "privacy.required-diagnostics",
+      "title": "Required diagnostic data only",
+      "description": "Sets diagnostic data to Required (the lowest level on Pro). The telemetry service stays on because ESU enrollment needs it.",
+      "category": "privacy",
+      "profile": "standard",
+      "operations": [
+        { "type": "registry", "hive": "HKLM", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection", "name": "AllowTelemetry", "kind": "DWord", "value": 1 }
+      ]
+    },
+    {
+      "id": "search.local-only",
+      "title": "Start search without web results",
+      "description": "Start menu search stays on this PC.",
+      "category": "privacy",
+      "profile": "standard",
+      "operations": [
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Policies\\Microsoft\\Windows\\Explorer", "name": "DisableSearchBoxSuggestions", "kind": "DWord", "value": 1 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Search", "name": "BingSearchEnabled", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKLM", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search", "name": "EnableDynamicContentInWSB", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "perf.no-news-and-interests",
+      "title": "News and interests off",
+      "description": "The taskbar feed runs a background web view that costs memory.",
+      "category": "performance",
+      "profile": "standard",
+      "operations": [
+        { "type": "registry", "hive": "HKLM", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Feeds", "name": "EnableFeeds", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "perf.edge-no-background",
+      "title": "Edge does not preload or stay in background",
+      "description": "Turns off Edge startup boost and background mode. Edge still works normally.",
+      "category": "performance",
+      "profile": "standard",
+      "operations": [
+        { "type": "registry", "hive": "HKLM", "key": "SOFTWARE\\Policies\\Microsoft\\Edge", "name": "StartupBoostEnabled", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKLM", "key": "SOFTWARE\\Policies\\Microsoft\\Edge", "name": "BackgroundModeEnabled", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "perf.no-game-recording",
+      "title": "Background game recording off",
+      "description": "Disables Game DVR capture, which records in the background.",
+      "category": "performance",
+      "profile": "standard",
+      "operations": [
+        { "type": "registry", "hive": "HKCU", "key": "System\\GameConfigStore", "name": "GameDVR_Enabled", "kind": "DWord", "value": 0 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR", "name": "AppCaptureEnabled", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "perf.delivery-optimization",
+      "title": "No peer-to-peer update sharing",
+      "description": "Updates download from Microsoft only; this PC does not upload to others. Windows Update is unaffected.",
+      "category": "performance",
+      "profile": "standard",
+      "operations": [
+        { "type": "registry", "hive": "HKLM", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization", "name": "DODownloadMode", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "perf.startup-delay",
+      "title": "No artificial startup delay",
+      "description": "Startup apps launch without the built-in wait.",
+      "category": "performance",
+      "profile": "standard",
+      "operations": [
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Serialize", "name": "StartupDelayInMSec", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "startup.no-onedrive-autosetup",
+      "title": "OneDrive not set up automatically",
+      "description": "New accounts no longer install and start OneDrive at first sign-in. Install it later from SysWOW64\\OneDriveSetup.exe if wanted.",
+      "category": "performance",
+      "profile": "standard",
+      "defaultUserOnly": true,
+      "operations": [
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Run", "name": "OneDriveSetup", "action": "delete" }
+      ]
+    },
+    {
+      "id": "services.on-demand",
+      "title": "Rarely used services start on demand",
+      "description": "Downloaded Maps Manager and Distributed Link Tracking start only when needed.",
+      "category": "services",
+      "profile": "standard",
+      "operations": [
+        { "type": "service", "name": "MapsBroker", "startType": "Manual" },
+        { "type": "service", "name": "TrkWks", "startType": "Manual" }
+      ]
+    },
+    {
+      "id": "tasks.ceip",
+      "title": "Customer Experience tasks off",
+      "description": "Disables the Customer Experience Improvement Program data tasks.",
+      "category": "performance",
+      "profile": "standard",
+      "operations": [
+        { "type": "task", "path": "\\Microsoft\\Windows\\Customer Experience Improvement Program\\", "name": "Consolidator" },
+        { "type": "task", "path": "\\Microsoft\\Windows\\Customer Experience Improvement Program\\", "name": "UsbCeip" },
+        { "type": "task", "path": "\\Microsoft\\Windows\\Feedback\\Siuf\\", "name": "DmClient" },
+        { "type": "task", "path": "\\Microsoft\\Windows\\Feedback\\Siuf\\", "name": "DmClientOnScenarioDownload" }
+      ]
+    },
+    {
+      "id": "features.no-powershell2",
+      "title": "Remove the old PowerShell 2.0 engine",
+      "description": "PowerShell 2.0 is deprecated and bypasses modern script logging. PowerShell 5.1 is unaffected.",
+      "category": "security",
+      "profile": "standard",
+      "operations": [
+        { "type": "feature", "name": "MicrosoftWindowsPowerShellV2Root", "state": "Disabled" }
+      ]
+    },
+    {
+      "id": "lite.background-apps",
+      "title": "Store apps do not run in background",
+      "description": "Saves memory. Mail, Calendar and other Store apps stop notifying while closed.",
+      "category": "performance",
+      "profile": "lite",
+      "operations": [
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications", "name": "GlobalUserDisabled", "kind": "DWord", "value": 1 },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Search", "name": "BackgroundAppGlobalToggle", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "lite.sysmain-off",
+      "title": "SysMain (Superfetch) off",
+      "description": "Reduces disk activity on slow disks. Apps may open a little slower on fast SSDs.",
+      "category": "services",
+      "profile": "lite",
+      "operations": [
+        { "type": "service", "name": "SysMain", "startType": "Disabled" }
+      ]
+    },
+    {
+      "id": "lite.search-indexing-manual",
+      "title": "Search indexing on demand",
+      "description": "The indexer no longer runs all the time; file content search in Start becomes slower.",
+      "category": "services",
+      "profile": "lite",
+      "operations": [
+        { "type": "service", "name": "WSearch", "startType": "Manual" }
+      ]
+    },
+    {
+      "id": "lite.compatibility-appraiser",
+      "title": "Compatibility Appraiser task off",
+      "description": "Stops a telemetry task known for long CPU and disk use on slow PCs.",
+      "category": "performance",
+      "profile": "lite",
+      "operations": [
+        { "type": "task", "path": "\\Microsoft\\Windows\\Application Experience\\", "name": "Microsoft Compatibility Appraiser" }
+      ]
+    }
+  ]
+}
