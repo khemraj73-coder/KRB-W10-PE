@@ -252,7 +252,7 @@ function Copy-KrbPayload {
         Copy-Item -LiteralPath (Join-Path $repo "docs\$doc") -Destination (Join-Path $Destination 'docs') -Force
     }
     ConvertTo-KrbGuidePages -Directory (Join-Path $Destination 'docs')   # readable pages for the browser
-    Convert-KrbImageToBmp -Source (Join-Path $repo 'assets\branding\krb-logo-256.png') -Destination (Join-Path $Destination 'assets\branding\oemlogo.bmp') -Width 120 -Height 120
+    Convert-KrbImageToBmp -Source (Join-Path $repo 'assets\branding\krb-oemlogo.png') -Destination (Join-Path $Destination 'assets\branding\oemlogo.bmp') -Width 120 -Height 120
     Write-KrbJson -Path (Join-Path $Destination 'version.json') -InputObject ([ordered]@{ version = $Version })
 }
 
@@ -342,7 +342,7 @@ function Copy-KrbWinPePayload {
     }
     Copy-Item -LiteralPath (Join-Path $repo 'src\common\KrbCommon.psm1') -Destination (Join-Path $Destination 'installer') -Force
     foreach ($file in 'profile.json', 'strings.json') { Copy-Item -LiteralPath (Join-Path $repo "config\$file") -Destination (Join-Path $Destination 'config') -Force }
-    Copy-Item -LiteralPath (Join-Path $repo 'assets\branding\krb-logo-256.png') -Destination (Join-Path $Destination 'assets\branding') -Force
+    Copy-Item -LiteralPath (Join-Path $repo 'assets\branding\krb-mark-256.png') -Destination (Join-Path $Destination 'assets\branding') -Force
     Copy-Item -Path (Join-Path $repo 'assets\fonts\*') -Destination (Join-Path $Destination 'assets\fonts') -Recurse -Force
 }
 

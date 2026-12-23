@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Generates every original KRB-W10-PE artwork file: logo, wallpapers, icons and notification sound.
+"""Generates the KRB-W10-PE artwork: logo exports, wallpapers, icons and notification sound.
 
-All shapes are drawn by this script (no third-party artwork). Text is shaped with HarfBuzz and written
-as outlines with the bundled Poppins font, so the SVG files need no installed fonts.
+The logo masters in assets/branding/*.svg are the source of truth for the Liquid Glass Monogram
+identity (docs/VISUAL-IDENTITY.md); every logo raster is rendered from them. The desktop icons use the
+Glass Fluent pack in assets/icons/glass-fluent. Other shapes are drawn by this script (no third-party
+artwork). Text is stored as outlines, so the SVG files need no installed fonts.
 
 Usage (from the repository root):
     python3 -m venv .venv && .venv/bin/pip install pillow numpy uharfbuzz fonttools resvg-py
@@ -25,8 +27,11 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "assets"
+BRANDING = ASSETS / "branding"
 
-GRAPHITE, SURFACE, IVORY, SAFFRON, CALM = "#17191D", "#242830", "#F4F0E7", "#D69A35", "#8CA9B8"
+# Colours of the landscape wallpapers and of the brand (config/profile.json).
+GRAPHITE, IVORY, CALM = "#17191D", "#F4F0E7", "#8CA9B8"
+ICE = "#9BD0F5"
 
 
 def render(svg, width, height):
@@ -82,57 +87,52 @@ class Font:
 
 # ------------------------------------------------------------------------------------------- logo
 
-def swastik(cx, cy, arm, width, color):
-    """The auspicious Nepali svastika: upright, right-facing, soft ends and four dots."""
-    a = arm
-    lines = [
-        f"M{cx} {cy - a}V{cy + a}", f"M{cx - a} {cy}H{cx + a}",
-        f"M{cx} {cy - a}H{cx + a}", f"M{cx + a} {cy}V{cy + a}",
-        f"M{cx} {cy + a}H{cx - a}", f"M{cx - a} {cy}V{cy - a}",
-    ]
-    strokes = (f'<path d="{"".join(lines)}" fill="none" stroke="{color}" stroke-width="{width}" '
-               f'stroke-linecap="round" stroke-linejoin="round"/>')
-    dots = "".join(f'<circle cx="{cx + sx * a / 2}" cy="{cy + sy * a / 2}" r="{width * 0.56}" fill="{color}"/>'
-                   for sx in (-1, 1) for sy in (-1, 1))
-    return strokes + dots
+def master(name):
+    return (BRANDING / f"{name}.svg").read_text(encoding="utf-8")
 
 
-GOLD_GRADIENT = ('<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">'
-                 '<stop offset="0" stop-color="#F0C163"/><stop offset="0.55" stop-color="#D69A35"/>'
-                 '<stop offset="1" stop-color="#B87D22"/></linearGradient>')
+def inner_svg(svg):
+    """The content of an SVG document, to nest it in another one."""
+    return svg[svg.index(">", svg.index("<svg")) + 1:svg.rindex("</svg>")]
 
 
-def mark(cx, cy, size):
-    """Rounded tile with the mark, centred at (cx, cy)."""
-    s = size
-    tile = (f'<rect x="{cx - s / 2}" y="{cy - s / 2}" width="{s}" height="{s}" rx="{s * 0.22}" fill="{GRAPHITE}"/>'
-            f'<rect x="{cx - s * 0.455}" y="{cy - s * 0.455}" width="{s * 0.91}" height="{s * 0.91}" rx="{s * 0.18}" '
-            f'fill="none" stroke="{SAFFRON}" stroke-opacity="0.45" stroke-width="{s * 0.012}"/>')
-    return tile + swastik(cx, cy, s * 0.25, s * 0.072, "url(#gold)")
+MARK_VIEW = "329.5 244.5 540 540"   # the square view box of krb-mark-mono.svg
+
+
+def small_mark(weight, solid=False):
+    """The ribbon with heavier strokes, for small sizes where the thin glass layers would blur."""
+    mono = master("krb-mark-mono")
+    path = re.search(r'<path d="([^"]+)"', mono).group(1)
+    tube = re.search(r'<linearGradient id="tube".*?</linearGradient>', mono, re.S).group(0)
+
+    def stroke(color, width, opacity=1.0):
+        return (f'<path d="{path}" fill="none" stroke="{color}" stroke-width="{width:.0f}" '
+                f'stroke-linecap="round" stroke-linejoin="round" opacity="{opacity}"/>')
+
+    if solid:
+        return stroke("#cfe8fc", weight)
+    return (f"<defs>{tube}</defs>" + stroke("#0c1725", weight + 16) + stroke("url(#tube)", weight) +
+            stroke("#f4fbff", weight * 0.18, 0.85))
 
 
 def make_logo():
-    """Render raster logo exports from the committed SVG master files.
+    """Raster exports of the committed SVG masters (which are not rewritten here)."""
+    BRANDING.mkdir(parents=True, exist_ok=True)
+    logo = master("krb-logo")
+    render(logo, 256, 256).save(BRANDING / "krb-logo-256.png", optimize=True)
+    render(logo, 512, 512).save(BRANDING / "krb-logo-512.png", optimize=True)
 
-    The SVG masters are intentionally not regenerated here: they are the source of truth
-    for the current Liquid Glass Monogram identity.
-    """
-    out = ASSETS / "branding"
-    out.mkdir(parents=True, exist_ok=True)
-    logo = (out / "krb-logo.svg").read_text(encoding="utf-8")
-    render(logo, 256, 256).save(out / "krb-logo-256.png", optimize=True)
-    render(logo, 512, 512).save(out / "krb-logo-512.png", optimize=True)
+    wordmark = master("krb-wordmark")
+    width, height = map(int, re.search(r'<svg[^>]*?width="(\d+)"[^>]*?height="(\d+)"', wordmark).groups())
+    render(wordmark, width, height).convert("RGB").save(BRANDING / "krb-wordmark.png", optimize=True)
 
-    wordmark = (out / "krb-wordmark.svg").read_text(encoding="utf-8")
-    match = re.search(r'<svg[^>]*width="(\\d+)"[^>]*height="(\\d+)"', wordmark)
-    if not match:
-        raise ValueError("krb-wordmark.svg must declare numeric width and height")
-    width, height = map(int, match.groups())
-    render(wordmark, width, height).convert("RGB").save(out / "krb-wordmark.png", optimize=True)
-
-    # Keep the monochrome vector master in sync by treating it as a checked-in source asset.
-    mono = (out / "krb-mark-mono.svg").read_text(encoding="utf-8")
-    render(mono, 512, 512)
+    # The mark alone, transparent: installer sidebar and guide pages (full glass), Control Center header
+    # (heavier strokes, drawn at about 60 px), and the System properties logo on black.
+    render(master("krb-mark-mono"), 256, 256).save(BRANDING / "krb-mark-256.png", optimize=True)
+    render(svg_doc(128, 128, small_mark(48), MARK_VIEW), 128, 128).save(BRANDING / "krb-mark-128.png", optimize=True)
+    black = f'<rect x="329.5" y="244.5" width="540" height="540" fill="#000"/>'
+    oem = svg_doc(240, 240, black + small_mark(44), MARK_VIEW)
+    render(oem, 240, 240).convert("RGB").save(BRANDING / "krb-oemlogo.png", optimize=True)
 
 
 # ------------------------------------------------------------------------------------- wallpapers
@@ -278,21 +278,20 @@ def graphite_svg(width=1920, height=1080):
         base = [(x, y + 60 + i * 26) for x, y in FAR]
         ridge = displaced(base, 10, 3, 100 + i)
         d = "M" + " L".join(f"{x:.1f} {y:.1f}" for x, y in ridge)
-        color = SAFFRON if i == 0 else CALM
+        color = ICE if i == 0 else CALM
         opacity = 0.6 if i == 0 else 0.27 - i * 0.018 + rng.uniform(-0.01, 0.01)
         lines.append(f'<path d="{d}" fill="none" stroke="{color}" stroke-opacity="{max(opacity, 0.03):.3f}" stroke-width="1.6"/>')
     body = f"<defs>{bg}</defs>" + '<rect width="1920" height="1080" fill="url(#bg)"/>' + "".join(lines)
     return svg_doc(width, height, body)
 
 
-def setup_svg(width=1024, height=768):
-    bg = vertical("bg", [(0, "#171A24"), (0.7, "#262A3D"), (1, "#3A3247")])
-    far = displaced(FAR, 26, 4, 11)
-    near = displaced(NEAR, 24, 4, 37)
-    body = (f"<defs>{bg}</defs>" + '<rect width="1920" height="1080" fill="url(#bg)"/>' + stars(260, 500, 29, 0.6) +
-            f'<g transform="translate(0 300)" opacity="0.55">{area(far, "#343A55")}</g>' +
-            f'<g transform="translate(0 120)">{area(near, "#1C1F29")}</g>')
-    return svg_doc(width, height, body, "240 0 1440 1080")
+def liquid_glass_svg(width, height, size):
+    """The square logo lockup on pure black, as in the reference image; size is its side in pixels."""
+    x, y = (width - size) / 2, height * 0.47 - size / 2
+    body = (f'<rect width="{width}" height="{height}" fill="#000"/>'
+            f'<svg x="{x:.1f}" y="{y:.1f}" width="{size}" height="{size}" viewBox="0 0 1024 1024">'
+            f'{inner_svg(master("krb-logo"))}</svg>')
+    return svg_doc(width, height, body)
 
 
 def finish(image, path, seed, quality=90):
@@ -307,89 +306,68 @@ def finish(image, path, seed, quality=90):
 def make_wallpapers():
     out = ASSETS / "wallpapers"
     out.mkdir(parents=True, exist_ok=True)
+    # The default wallpaper and the installer background: flat black, so no grain.
+    for width, height, size, name in ((1920, 1080, 720, "krb-liquid-glass-1920x1080.jpg"),
+                                      (3840, 2160, 1440, "krb-liquid-glass-3840x2160.jpg"),
+                                      (1024, 768, 560, "krb-setup-background-1024x768.jpg")):
+        image = render(liquid_glass_svg(width, height, size), width, height).convert("RGB")
+        image.save(out / name, quality=92, optimize=True, progressive=True, subsampling=0)
     finish(render(dawn_svg(), 1920, 1080), out / "krb-himal-dawn-1920x1080.jpg", 1)
     finish(render(dawn_svg(width=3840, height=2160), 3840, 2160), out / "krb-himal-dawn-3840x2160.jpg", 2, 86)
     finish(render(night_svg(), 1920, 1080), out / "krb-lock-screen-1920x1080.jpg", 3)
     finish(render(graphite_svg(), 1920, 1080), out / "krb-graphite-1920x1080.jpg", 4)
-    finish(render(setup_svg(), 1024, 768), out / "krb-setup-background-1024x768.jpg", 5, 92)
 
 
 # ------------------------------------------------------------------------------------------ icons
 
-# Ivory parts get a graphite outline so that the icons stay visible on light and dark backgrounds.
-EDGE = 'stroke="#242830" stroke-width="7" stroke-linejoin="round"'
+PACK = ASSETS / "icons" / "glass-fluent"
 
 
-def icon_this_pc():
-    return (f'<rect x="20" y="36" width="216" height="148" rx="16" fill="#F4F0E7" {EDGE}/>'
-            '<rect x="34" y="50" width="188" height="120" rx="6" fill="#242830"/>'
-            '<path d="M34 170 L96 104 L124 130 L152 92 L222 170 Z" fill="#8CA9B8"/>'
-            '<path d="M138 112 L152 92 L168 110 L158 108 L150 116 Z" fill="#F4F0E7"/>'
-            '<circle cx="190" cy="82" r="15" fill="#D69A35"/>'
-            f'<path d="M104 184 H152 L160 214 H96 Z" fill="#B9B5AC" {EDGE}/>'
-            f'<rect x="68" y="210" width="120" height="18" rx="9" fill="#F4F0E7" {EDGE}/>')
+def pack_icon(name):
+    return (PACK / f"{name}.svg").read_text(encoding="utf-8")
 
 
-def bin_body(fill_paper):
-    paper = ""
-    if fill_paper:
-        paper = (f'<path d="M76 70 L100 22 L140 44 L122 78 Z" fill="#F4F0E7" {EDGE}/>'
-                 f'<path d="M128 76 L158 30 L190 58 L168 82 Z" fill="#D69A35" {EDGE}/>')
-    handle = ""
-    if not fill_paper:
-        handle = ('<rect x="100" y="34" width="56" height="34" rx="10" fill="none" stroke="#242830" stroke-width="22"/>'
-                  '<rect x="100" y="34" width="56" height="34" rx="10" fill="none" stroke="#F4F0E7" stroke-width="10"/>')
-    return (paper +
-            f'<path d="M52 78 H204 L186 222 Q184 236 170 236 H86 Q72 236 70 222 Z" fill="#8CA9B8" {EDGE}/>'
-            '<path d="M96 104 L102 208 M128 104 V208 M160 104 L154 208" stroke="#242830" stroke-width="12" '
-            'stroke-linecap="round" opacity="0.55"/>' + handle +
-            f'<rect x="38" y="60" width="180" height="28" rx="14" fill="#F4F0E7" {EDGE}/>')
+def icon_bin_full():
+    """The pack's recycle bin without its lid handle, with paper sticking out."""
+    svg = pack_icon("recycle-bin")
+    paper = ('<path d="M82 62 L94 14 L134 26 L124 62 Z" fill="#f4fbff" stroke="#4cb4f0" stroke-width="5" '
+             'stroke-linejoin="round"/><path d="M116 62 L150 22 L182 40 L168 62 Z" fill="#bfe9ff" '
+             'stroke="#4cb4f0" stroke-width="5" stroke-linejoin="round"/>')
+    lid = 'M62 55h132v14H62zm40-20h52l12 20H90z'
+    if "</defs>" not in svg or lid not in svg:
+        raise ValueError("glass-fluent/recycle-bin.svg changed; update icon_bin_full")
+    return svg.replace("</defs>", "</defs>" + paper, 1).replace(lid, "M62 55h132v14H62z")
 
 
-def icon_network():
-    return ('<circle cx="128" cy="118" r="96" fill="#242830" stroke="#8CA9B8" stroke-width="14"/>'
-            '<ellipse cx="128" cy="118" rx="44" ry="96" fill="none" stroke="#8CA9B8" stroke-width="11"/>'
-            '<path d="M38 86 H218 M38 150 H218" stroke="#8CA9B8" stroke-width="11" fill="none"/>'
-            '<path d="M128 214 V236 M60 236 H196" stroke="#5F7D8D" stroke-width="16" stroke-linecap="round" fill="none"/>'
-            f'<circle cx="128" cy="232" r="19" fill="#D69A35" {EDGE}/>')
-
-
-def icon_user_folder():
-    return ('<path d="M18 60 Q18 44 34 44 H96 L118 68 H222 Q238 68 238 84 V204 Q238 220 222 220 H34 Q18 220 18 204 Z" fill="#B87D22"/>'
-            '<rect x="18" y="92" width="220" height="128" rx="16" fill="#E3AE4F"/>'
-            '<circle cx="128" cy="136" r="28" fill="#242830"/>'
-            '<path d="M76 208 Q80 170 128 170 Q176 170 180 208 Z" fill="#242830"/>')
-
-
-def icon_control_center():
-    rows = ((72, 164), (128, 92), (184, 140))
-    body = '<rect x="12" y="12" width="232" height="232" rx="52" fill="#242830"/>'
-    for y, knob in rows:
-        body += (f'<rect x="48" y="{y - 8}" width="160" height="16" rx="8" fill="#8CA9B8"/>'
-                 f'<circle cx="{knob}" cy="{y}" r="22" fill="#D69A35" stroke="#F4F0E7" stroke-width="8"/>')
-    return body
+def icon_control_center(size):
+    """The ribbon on a black tile, with heavier strokes at small sizes."""
+    mark = small_mark(100, solid=True) if size <= 24 else small_mark(62 if size <= 48 else 46)
+    body = ('<rect x="8" y="8" width="240" height="240" rx="54" fill="#05070a"/>'
+            '<rect x="8" y="8" width="240" height="240" rx="54" fill="none" stroke="#35506b" stroke-width="4"/>'
+            f'<svg x="22" y="22" width="212" height="212" viewBox="{MARK_VIEW}">{mark}</svg>')
+    return svg_doc(256, 256, body)
 
 
 def icon_guide():
     """An open book, for the user guide."""
-    tile = '<rect x="12" y="12" width="232" height="232" rx="52" fill="#242830"/>'
-    pages = ('<path d="M128 76 C104 60 70 56 40 62 L40 186 C70 180 104 184 128 200 Z" fill="#F4F0E7"/>'
-             '<path d="M128 76 C152 60 186 56 216 62 L216 186 C186 180 152 184 128 200 Z" fill="#E6DFD0"/>'
-             '<path d="M128 74 V202" stroke="#D69A35" stroke-width="12" stroke-linecap="round"/>')
-    lines = ''.join(f'<path d="M{x1} {y} Q{(x1 + x2) / 2} {y - 6} {x2} {y + 2}" fill="none" stroke="#8CA9B8" '
+    tile = '<rect x="12" y="12" width="232" height="232" rx="52" fill="#0E1116"/>'
+    pages = ('<path d="M128 76 C104 60 70 56 40 62 L40 186 C70 180 104 184 128 200 Z" fill="#EEF3F8"/>'
+             '<path d="M128 76 C152 60 186 56 216 62 L216 186 C186 180 152 184 128 200 Z" fill="#D7E6F4"/>'
+             f'<path d="M128 74 V202" stroke="{ICE}" stroke-width="12" stroke-linecap="round"/>')
+    lines = ''.join(f'<path d="M{x1} {y} Q{(x1 + x2) / 2} {y - 6} {x2} {y + 2}" fill="none" stroke="#3C8FD0" '
                     'stroke-width="9" stroke-linecap="round"/>'
                     for y in (100, 126, 152) for x1, x2 in ((58, 108), (148, 198)))
-    return tile + pages + lines
+    return svg_doc(256, 256, tile + pages + lines)
 
 
 def icon_guide_nepali():
     """The same book with the first Devanagari consonant, for the Nepali guide."""
-    tile = '<rect x="12" y="12" width="232" height="232" rx="52" fill="#242830"/>'
-    page = ('<rect x="56" y="40" width="144" height="176" rx="14" fill="#F4F0E7"/>'
-            '<rect x="56" y="40" width="26" height="176" rx="12" fill="#D69A35"/>')
+    tile = '<rect x="12" y="12" width="232" height="232" rx="52" fill="#0E1116"/>'
+    page = ('<rect x="56" y="40" width="144" height="176" rx="14" fill="#EEF3F8"/>'
+            f'<rect x="56" y="40" width="26" height="176" rx="12" fill="{ICE}"/>')
     bold = Font(ASSETS / "fonts" / "Poppins-Bold.ttf")
-    glyph, width = bold.path("क", 0, 0, 108, "#242830")
-    return tile + page + f'<g transform="translate({141 - width / 2} 162)">{glyph}</g>'
+    glyph, width = bold.path("\u0915", 0, 0, 108, "#0E1116")
+    return svg_doc(256, 256, tile + page + f'<g transform="translate({141 - width / 2} 162)">{glyph}</g>')
 
 
 def dib(image):
@@ -409,11 +387,11 @@ def dib(image):
     return header + pixels + bytes(mask)
 
 
-def write_ico(path, svg_body, sizes=(16, 20, 24, 32, 40, 48, 64, 128, 256)):
-    doc = svg_doc(256, 256, svg_body)
+def write_ico(path, document, sizes=(16, 20, 24, 32, 40, 48, 64, 128, 256)):
+    """document is an SVG string, or a function of the pixel size for icons with small-size variants."""
     entries = []
     for size in sizes:
-        image = render(doc, size, size)
+        image = render(document(size) if callable(document) else document, size, size)
         if size >= 256:
             buf = io.BytesIO()
             image.save(buf, format="PNG", optimize=True)
@@ -433,18 +411,19 @@ def make_icons():
     out = ASSETS / "icons"
     (out / "svg").mkdir(parents=True, exist_ok=True)
     icons = {
-        "this-pc": icon_this_pc(),
-        "bin-empty": bin_body(False),
-        "bin-full": bin_body(True),
-        "network": icon_network(),
-        "user-folder": icon_user_folder(),
-        "control-center": icon_control_center(),
+        "this-pc": pack_icon("desktop"),
+        "user-folder": pack_icon("home"),
+        "network": pack_icon("network"),
+        "bin-empty": pack_icon("recycle-bin"),
+        "bin-full": icon_bin_full(),
+        "control-center": icon_control_center,
         "guide": icon_guide(),
         "guide-nepali": icon_guide_nepali(),
     }
-    for name, body in icons.items():
-        (out / "svg" / f"{name}.svg").write_text(svg_doc(256, 256, body), encoding="utf-8")
-        write_ico(out / f"{name}.ico", body)
+    for name, document in icons.items():
+        source = document(256) if callable(document) else document
+        (out / "svg" / f"{name}.svg").write_text(source.rstrip("\n") + "\n", encoding="utf-8")
+        write_ico(out / f"{name}.ico", document)
 
 
 # ------------------------------------------------------------------------------------------ sound

@@ -92,7 +92,7 @@ Describe 'Build outputs' {
     It 'generates the Windows PE installer folder with everything it loads' {
         $krb = Join-Path $TestDrive 'winpe\krb'
         Copy-KrbWinPePayload -Destination $krb
-        foreach ($file in 'installer\Start-KrbInstaller.ps1', 'installer\KrbInstall.Core.psm1', 'installer\KrbCommon.psm1', 'installer\start-installer.cmd', 'config\strings.json', 'config\profile.json', 'assets\branding\krb-logo-256.png', 'assets\fonts\Poppins-Regular.ttf') {
+        foreach ($file in 'installer\Start-KrbInstaller.ps1', 'installer\KrbInstall.Core.psm1', 'installer\KrbCommon.psm1', 'installer\start-installer.cmd', 'config\strings.json', 'config\profile.json', 'assets\branding\krb-mark-256.png', 'assets\fonts\Poppins-Regular.ttf') {
             Join-Path $krb $file | Should -Exist
         }
     }
@@ -125,7 +125,7 @@ Describe 'Installed layout' {
     It 'contains the runtime, configuration, assets and documents' {
         foreach ($file in 'runtime\krb.ps1', 'runtime\krb.cmd', 'runtime\KrbCommon.psm1', 'runtime\KrbNepaliDate.psm1', 'runtime\ControlCenter.ps1',
             'runtime\Invoke-KrbSpecialize.ps1', 'config\tweaks.json', 'config\nepali-calendar.json', 'assets\branding\oemlogo.bmp',
-            'assets\wallpapers\krb-himal-dawn-1920x1080.jpg', 'assets\icons\this-pc.ico', 'assets\sounds\krb-chime.wav',
+            'assets\wallpapers\krb-liquid-glass-1920x1080.jpg', 'assets\branding\krb-mark-256.png', 'assets\branding\krb-mark-128.png', 'assets\icons\this-pc.ico', 'assets\sounds\krb-chime.wav',
             'docs\USER-GUIDE.md', 'docs\USER-GUIDE.ne.md', 'docs\KNOWN-ISSUES.md', 'docs\RELEASE-NOTES.md', 'docs\THIRD-PARTY-NOTICES.md', 'assets\fonts\OFL.txt', 'version.json',
             'docs\USER-GUIDE.html', 'docs\USER-GUIDE.ne.html', 'docs\KNOWN-ISSUES.html', 'assets\icons\guide.ico', 'assets\icons\guide-nepali.ico') {
             Join-Path $script:Payload $file | Should -Exist

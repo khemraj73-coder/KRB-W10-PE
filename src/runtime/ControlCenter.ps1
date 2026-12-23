@@ -89,7 +89,7 @@ function Get-CcColor {
             calm = [System.Drawing.SystemColors]::WindowText }[$Role]
     }
     $p = $script:Palette
-    $hex = @{ background = $p.background; surface = $p.surface; text = $p.ivory; muted = '#B8B4AA'; accent = $p.saffron; onAccent = $p.background; calm = $p.accent }[$Role]
+    $hex = @{ background = $p.background; surface = $p.surface; text = $p.text; muted = $p.muted; accent = $p.accent; onAccent = $p.background; calm = $p.calm }[$Role]
     return [System.Drawing.ColorTranslator]::FromHtml($hex)
 }
 
@@ -353,20 +353,20 @@ function New-CcAppearancePage {
 
     $page.Controls.Add((New-CcLabel (T 'ccWallpaper') 13 -Bold -Top 14))
     $row = New-CcFlow -Direction LeftToRight
-    foreach ($choice in @(@('dawn', 'ccDawn', 'krb-himal-dawn-1920x1080.jpg'), @('night', 'ccNight', 'krb-lock-screen-1920x1080.jpg'), @('graphite', 'ccGraphite', 'krb-graphite-1920x1080.jpg'))) {
+    foreach ($choice in @(@('glass', 'ccGlassWallpaper', 'krb-liquid-glass-1920x1080.jpg'), @('dawn', 'ccDawn', 'krb-himal-dawn-1920x1080.jpg'), @('night', 'ccNight', 'krb-lock-screen-1920x1080.jpg'), @('graphite', 'ccGraphite', 'krb-graphite-1920x1080.jpg'))) {
         $column = New-CcFlow
         $path = Join-Path $script:Root "assets\wallpapers\$($choice[2])"
         if (Test-Path -LiteralPath $path) {
             $source = [System.Drawing.Image]::FromFile($path)
             $thumb = New-Object System.Windows.Forms.PictureBox
-            $thumb.Size = New-Object System.Drawing.Size((px 192), (px 108))
+            $thumb.Size = New-Object System.Drawing.Size((px 150), (px 84))
             $thumb.SizeMode = 'Zoom'
-            $thumb.Image = New-Object System.Drawing.Bitmap($source, (px 192), (px 108))
+            $thumb.Image = New-Object System.Drawing.Bitmap($source, (px 150), (px 84))
             $thumb.AccessibleName = (T $choice[1]).Replace('&', '')
             $source.Dispose()
             $column.Controls.Add($thumb)
         }
-        $button = New-CcButton (T $choice[1]) { Invoke-Safely { Start-KrbCli @('wallpaper', $this.Tag) } } -Width 192
+        $button = New-CcButton (T $choice[1]) { Invoke-Safely { Start-KrbCli @('wallpaper', $this.Tag) } } -Width 150
         $button.Tag = $choice[0]
         $column.Controls.Add($button)
         $row.Controls.Add($column)
@@ -474,7 +474,7 @@ function New-CcWindow {
     $logo.Size = New-Object System.Drawing.Size((px 60), (px 60))
     $logo.SizeMode = 'Zoom'
     $logo.AccessibleName = 'KRB-W10-PE logo'
-    $logoPath = Join-Path $script:Root 'assets\branding\krb-logo-256.png'
+    $logoPath = Join-Path $script:Root 'assets\branding\krb-mark-128.png'
     if (Test-Path -LiteralPath $logoPath) { $logo.Image = [System.Drawing.Image]::FromFile($logoPath) }
     $titles = New-CcFlow
     $script:Title = New-CcLabel '' 16 -Bold -Bottom 0

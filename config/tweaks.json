@@ -29,20 +29,20 @@
       ]
     },
     {
-      "id": "appearance.saffron-accent",
-      "title": "Saffron accent colour",
-      "description": "Restrained saffron (#D69A35) highlights for selections, toggles and links.",
+      "id": "appearance.ice-accent",
+      "title": "Ice-blue accent colour",
+      "description": "Ice-blue (#2F74B5) highlights for selections, toggles and links.",
       "category": "appearance",
       "profile": "standard",
       "operations": [
         { "type": "registry", "hive": "HKCU", "key": "Control Panel\\Desktop", "name": "AutoColorization", "kind": "DWord", "value": 0 },
-        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\DWM", "name": "AccentColor", "kind": "DWord", "value": "0xFF359AD6" },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\DWM", "name": "AccentColor", "kind": "DWord", "value": "0xFFB5742F" },
         { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\DWM", "name": "ColorizationColor", "kind": "DWord", "value": "0xC4D69A35" },
         { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\DWM", "name": "ColorizationAfterglow", "kind": "DWord", "value": "0xC4D69A35" },
         { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\DWM", "name": "ColorPrevalence", "kind": "DWord", "value": 0 },
-        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent", "name": "AccentColorMenu", "kind": "DWord", "value": "0xFF359AD6" },
-        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent", "name": "StartColorMenu", "kind": "DWord", "value": "0xFF2D83B6" },
-        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent", "name": "AccentPalette", "kind": "Binary", "value": "F3E1C200EBCD9A00E0B36800D69A3500B6832D00926924006B4D1B008CA9B800" }
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent", "name": "AccentColorMenu", "kind": "DWord", "value": "0xFFB5742F" },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent", "name": "StartColorMenu", "kind": "DWord", "value": "0xFF965F28" },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent", "name": "AccentPalette", "kind": "Binary", "value": "CBE6FA008FC8F2004C93D1002F74B500285F96001C467200102C4A008CA9B800" }
       ]
     },
     {
@@ -52,7 +52,7 @@
       "category": "appearance",
       "profile": "standard",
       "operations": [
-        { "type": "registry", "hive": "HKCU", "key": "Control Panel\\Desktop", "name": "WallPaper", "kind": "String", "value": "%KRB_ROOT%\\assets\\wallpapers\\krb-himal-dawn-1920x1080.jpg" },
+        { "type": "registry", "hive": "HKCU", "key": "Control Panel\\Desktop", "name": "WallPaper", "kind": "String", "value": "%KRB_ROOT%\\assets\\wallpapers\\krb-liquid-glass-1920x1080.jpg" },
         { "type": "registry", "hive": "HKCU", "key": "Control Panel\\Desktop", "name": "WallpaperStyle", "kind": "String", "value": "10" },
         { "type": "registry", "hive": "HKCU", "key": "Control Panel\\Desktop", "name": "TileWallpaper", "kind": "String", "value": "0" }
       ]

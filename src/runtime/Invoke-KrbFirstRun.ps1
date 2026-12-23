@@ -27,7 +27,7 @@ try {
         if ($r.Failed) { Write-KrbLog ('{0}: {1} change(s) failed' -f $r.Id, $r.Failed) 'WARN' }
     }
     if (@($tweaks | ForEach-Object { $_.id }) -contains 'appearance.wallpaper') {
-        Set-KrbWallpaper -Path (Join-Path (Get-KrbRoot) 'assets\wallpapers\krb-himal-dawn-1920x1080.jpg')
+        Set-KrbWallpaper -Path (Join-Path (Get-KrbRoot) 'assets\wallpapers\krb-liquid-glass-1920x1080.jpg')
     }
     Send-KrbSettingChange
     Write-KrbLog "First sign-in settings applied ($($results.Count) item(s), profile $tweakProfile)." 'OK'

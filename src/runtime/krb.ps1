@@ -8,7 +8,7 @@
     krb rollback                        Undo everything KRB changed (one command)
     krb rollback -Id <id,id>            Undo selected tweaks
     krb effects on|off|windows          Visual effects switch (Glass, Lite, Windows default)
-    krb wallpaper dawn|night|graphite   Switch between the KRB wallpapers
+    krb wallpaper glass|dawn|night|graphite   Switch between the KRB wallpapers
     krb restorepoint [-Name <text>]     Create a System Restore point
     krb apps [list|restore <name|all>]  Reinstall apps the build removed
     krb measure [-Label x] [-Compare f] Measure RAM and CPU use
@@ -244,8 +244,8 @@ function Invoke-Effects {
 }
 
 function Invoke-Wallpaper {
-    $files = @{ dawn = 'krb-himal-dawn-1920x1080.jpg'; night = 'krb-lock-screen-1920x1080.jpg'; graphite = 'krb-graphite-1920x1080.jpg' }
-    if (-not $files.ContainsKey([string] $Argument)) { throw 'Use: krb wallpaper dawn|night|graphite' }
+    $files = @{ glass = 'krb-liquid-glass-1920x1080.jpg'; dawn = 'krb-himal-dawn-1920x1080.jpg'; night = 'krb-lock-screen-1920x1080.jpg'; graphite = 'krb-graphite-1920x1080.jpg' }
+    if (-not $files.ContainsKey([string] $Argument)) { throw 'Use: krb wallpaper glass|dawn|night|graphite' }
     $catalog = Get-KrbCatalog
     # Applying the tweak first records the original wallpaper for 'krb rollback'.
     $tweak = @($catalog.Tweaks | Where-Object { $_.id -eq 'appearance.wallpaper' })

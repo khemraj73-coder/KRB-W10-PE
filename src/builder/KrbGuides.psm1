@@ -8,15 +8,15 @@ $ErrorActionPreference = 'Stop'
 $script:Documents = 'USER-GUIDE', 'USER-GUIDE.ne', 'KNOWN-ISSUES', 'RELEASE-NOTES', 'THIRD-PARTY-NOTICES'
 
 $script:Style = @'
-body { margin: 0; background: #17191D; color: #F4F0E7; font: 16px/1.65 Poppins, 'Segoe UI', 'Nirmala UI', sans-serif; }
+body { margin: 0; background: #0E1116; color: #EEF3F8; font: 16px/1.65 Poppins, 'Segoe UI', 'Nirmala UI', sans-serif; }
 main { max-width: 46rem; margin: 0 auto; padding: 1.5rem 1.5rem 4rem; }
 header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 header img { width: 56px; height: 56px; }
-h1, h2, h3 { color: #D69A35; line-height: 1.3; }
-h1 { border-bottom: 2px solid #D69A35; padding-bottom: .4rem; }
+h1, h2, h3 { color: #9BD0F5; line-height: 1.3; }
+h1 { border-bottom: 2px solid #9BD0F5; padding-bottom: .4rem; }
 h2 { margin-top: 2.2rem; }
-a { color: #8CA9B8; }
-code, pre { background: #242830; border-radius: 6px; font-family: Consolas, monospace; font-size: .92em; }
+a { color: #9BD0F5; }
+code, pre { background: #1A2029; border-radius: 6px; font-family: Consolas, monospace; font-size: .92em; }
 code { padding: .1em .35em; }
 pre { padding: 1rem; overflow-x: auto; }
 pre code { padding: 0; }
@@ -148,7 +148,7 @@ $($script:Style)
 </head>
 <body>
 <main>
-<header><img src="../assets/branding/krb-logo-256.png" alt="KRB-W10-PE logo"><nav>$Link</nav></header>
+<header><img src="../assets/branding/krb-mark-256.png" alt="KRB-W10-PE logo"><nav>$Link</nav></header>
 $($body.ToString())</main>
 </body>
 </html>

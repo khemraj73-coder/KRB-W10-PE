@@ -1,6 +1,6 @@
 {
   "project": {"name":"KRB-W10-PE","owner":"Khemraj Bhattarai","baseEdition":"Windows 10 Pro","baseRelease":"22H2","architecture":"x64","minimumRamGb":4,"recommendedRamGb":8},
-  "design": {"direction":"Modern Glass + Minimal","palette":{"background":"#17191D","surface":"#242830","ivory":"#F4F0E7","saffron":"#D69A35","accent":"#8CA9B8"},"culturalMark":"Traditional Nepali auspicious swastika (स्वस्तिक)","reducedMotionOnLowMemory":true},
+  "design": {"direction":"Liquid Glass + Minimal","identity":"Liquid Glass Monogram (docs/VISUAL-IDENTITY.md)","palette":{"background":"#0E1116","surface":"#1A2029","side":"#07090D","text":"#EEF3F8","muted":"#A9B6C4","accent":"#9BD0F5","calm":"#8CA9B8"},"reducedMotionOnLowMemory":true},
   "build": {"requireOfficialMicrosoftMedia":true,"allowWim":true,"allowEsd":true,"requireEditionIndexConfirmation":true,"requireWindowsAdk":true,"createSha256":true,"buildOnGithubActions":false},
   "safety": {"preserveDefender":true,"preserveFirewall":true,"preserveWindowsUpdate":true,"preserveUac":true,"preserveRecovery":true,"preserveSmartScreen":true,"preserveStore":true,"preserveWifiBluetoothAudioUsbPrinting":true,"neverBypassActivation":true,"neverCommitWindowsMedia":true}
 }

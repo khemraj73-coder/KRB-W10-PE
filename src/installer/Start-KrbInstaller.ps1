@@ -143,7 +143,7 @@ function Get-KrbColor {
         $hex = @{ background = '#000000'; surface = '#000000'; text = '#FFFFFF'; muted = '#FFFFFF'; accent = '#FFD400'; calm = '#8EE7FF'; danger = '#FF8A80'; success = '#7CFC9A'; onAccent = '#000000'; side = '#000000'; disabled = '#A6A6A6' }[$Role]
     } else {
         $p = $script:Palette
-        $hex = @{ background = $p.background; surface = $p.surface; text = $p.ivory; muted = '#B8B4AA'; accent = $p.saffron; calm = $p.accent; danger = '#FF8A7A'; success = '#8FD3A2'; onAccent = $p.background; side = '#111316'; disabled = '#9A978F' }[$Role]
+        $hex = @{ background = $p.background; surface = $p.surface; text = $p.text; muted = $p.muted; accent = $p.accent; calm = $p.calm; danger = '#FF8A7A'; success = '#8FD3A2'; onAccent = $p.background; side = $p.side; disabled = '#8793A0' }[$Role]
     }
     return [System.Drawing.ColorTranslator]::FromHtml($hex)
 }
@@ -315,7 +315,7 @@ function Get-KrbTextWidth {
     return $widest
 }
 
-# Draws list and drop-down items in the KRB colours, with the selection in saffron.
+# Draws list and drop-down items in the KRB colours, with the selection in the accent colour.
 function Set-KrbItemColors {
     param($Control)
     $Control.DrawMode = 'OwnerDrawFixed'
@@ -909,7 +909,7 @@ function Set-KrbSidebar {
     $script:Sidebar.BackColor = Get-KrbColor 'side'
     # Narrower on small screens, to leave room for the pages.
     $script:Sidebar.Width = px $(if ($script:Form.ClientSize.Width -lt 900) { 190 } else { 230 })
-    $logoPath = Join-Path $script:Root 'assets\branding\krb-logo-256.png'
+    $logoPath = Join-Path $script:Root 'assets\branding\krb-mark-256.png'
     if (Test-Path -LiteralPath $logoPath) {
         $logo = New-Object System.Windows.Forms.PictureBox
         $logo.Image = [System.Drawing.Image]::FromFile($logoPath)

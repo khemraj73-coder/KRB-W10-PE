@@ -69,7 +69,7 @@ Describe 'Reversible registry changes' {
         $catalog = New-TestCatalog @(
             (New-RegOp -Name 'Expand' -Kind 'String' -Value 'changed'),
             (New-RegOp -Name 'Big' -Kind 'DWord' -Value 7),
-            (New-RegOp -Name 'Flags' -Kind 'DWord' -Value '0xFF359AD6'),
+            (New-RegOp -Name 'Flags' -Kind 'DWord' -Value '0xFFB5742F'),
             (New-RegOp -Name 'Bytes' -Kind 'Binary' -Value '00FF'),
             (New-RegOp -Name 'List' -Kind 'MultiString' -Value @('three'))
         )
