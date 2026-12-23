@@ -26,9 +26,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: uefi, firmware: uefi, windows: krb }
-          - { name: bios, firmware: bios, windows: krb }
-          - { name: stock, firmware: uefi, windows: stock } # unchanged Windows 10, for comparison
+          - { name: uefi, firmware: uefi, windows: krb, memory: 4 } # Lite profile
+          - { name: bios, firmware: bios, windows: krb, memory: 8 } # Standard profile
+          - { name: stock, firmware: uefi, windows: stock, memory: 4 } # unchanged Windows 10, for comparison
     runs-on: windows-2022
     timeout-minutes: 240
     permissions:
@@ -90,7 +90,7 @@ jobs:
         run: |
           $source = @{ IsoPath = "$env:KRB_VM_WORK\out\KRB-test.iso" }
           if ('${{ matrix.windows }}' -eq 'stock') { $source = @{ Stock = $true; MediaDirectory = "$env:KRB_VM_WORK\media" } }
-          ./tests/vm/Invoke-KrbVmTest.ps1 @source -ResultDirectory "$PWD\results\vm" -VmDirectory "$env:KRB_VM_WORK\vm" -Firmware ${{ matrix.firmware }}
+          ./tests/vm/Invoke-KrbVmTest.ps1 @source -ResultDirectory "$PWD\results\vm" -VmDirectory "$env:KRB_VM_WORK\vm" -Firmware ${{ matrix.firmware }} -MemoryGB ${{ matrix.memory }}
 
       - name: Upload screenshots and logs
         if: always()

@@ -32,6 +32,9 @@ Set-StrictMode -Version 2.0
 if ($Stock -and -not $MediaDirectory) { throw '-Stock needs -MediaDirectory.' }
 if (-not $Stock -and -not $IsoPath) { throw '-IsoPath is required.' }
 if ($Stock -and $Firmware -ne 'uefi') { throw 'The baseline runs with UEFI firmware.' }
+# The installer preselects Lite below 6 GB of memory, Standard otherwise.
+$expectedProfile = 'standard'
+if ($MemoryGB -lt 6) { $expectedProfile = 'lite' }
 
 Import-Module (Join-Path $PSScriptRoot 'KrbVmConsole.psm1') -Force -DisableNameChecking
 
@@ -303,6 +306,7 @@ function Add-TestAccount {
 
 # Runs in the VM through PowerShell Direct and returns facts about the installed system.
 $collect = {
+    param($expected)
     $ErrorActionPreference = 'Continue'
     $ProgressPreference = 'SilentlyContinue'
     Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
@@ -326,8 +330,8 @@ $collect = {
     try {
         Import-Module "$env:ProgramFiles\KRB\runtime\KrbCommon.psm1", "$env:ProgramFiles\KRB\runtime\KrbTweaks.psm1" -DisableNameChecking
         $catalog = Get-KrbCatalog
-        $preset = Get-KrbProfilePreset -Catalog $catalog -TweakProfile lite
-        $tweaks = @(Select-KrbTweaks -Catalog $catalog -TweakProfile lite -Context CurrentUser |
+        $preset = Get-KrbProfilePreset -Catalog $catalog -TweakProfile $expected
+        $tweaks = @(Select-KrbTweaks -Catalog $catalog -TweakProfile $expected -Context CurrentUser |
                 ForEach-Object { '{0}={1}' -f $_.id, (Get-KrbTweakState -Tweak $_ -Catalog $catalog -Preset $preset) })
     } catch { $tweaks = @("error=$($_.Exception.Message)") }
     [pscustomobject]@{
@@ -395,7 +399,7 @@ function Wait-Desktop {
 }
 
 function Test-InstalledSystem {
-    $facts = Invoke-InVm $collect
+    $facts = Invoke-InVm $collect -ArgumentList $expectedProfile
     $logDirectory = Join-Path $ResultDirectory 'guest-logs'
     New-Item -ItemType Directory -Force -Path $logDirectory | Out-Null
     foreach ($name in $facts.Logs.Keys) { Set-Content -LiteralPath (Join-Path $logDirectory $name) -Value $facts.Logs[$name] -Encoding UTF8 }
@@ -409,7 +413,7 @@ function Test-InstalledSystem {
     if ($Firmware -eq 'uefi') { Add-Check 'Installed in UEFI mode with Secure Boot on' ($facts.BootLoader -eq 'winload.efi' -and $facts.SecureBoot) $facts.BootLoader }
     else { Add-Check 'Installed in BIOS mode' ($facts.BootLoader -eq 'winload.exe') $facts.BootLoader }
     Add-Check "Windows uses the installer's time zone, Nepal" ($facts.TimeZone -eq 'Nepal Standard Time') $facts.TimeZone
-    Add-Check 'KRB recorded the installation with the lite profile (4 GB VM)' ($facts.InstallInfo -match '"profile":\s*"lite"')
+    Add-Check "KRB recorded the installation with the $expectedProfile profile ($MemoryGB GB VM)" ($facts.InstallInfo -match ('"profile":\s*"' + $expectedProfile + '"'))
     Add-Check 'Setup-time settings applied without problems' ((& $log 'specialize.log') -match 'Specialize finished with 0 problem')
     Add-Check 'First sign-in system settings checked' ((& $log 'first-logon.log') -match 'System settings checked')
     Add-Check 'First restore point created' ((& $log 'first-logon.log') -match 'Restore point \d+ created') (@($facts.RestorePoints) -join '; ')
@@ -426,10 +430,10 @@ function Test-InstalledSystem {
     Add-Check 'Windows Firewall is on for every profile' (@(@($facts.Firewall) -match '=True$').Count -eq @($facts.Firewall).Count) (@($facts.Firewall) -join '; ')
     $left = @($facts.Appx | Where-Object { $removedApps -contains $_ })
     Add-Check 'Apps listed in apps.json are not provisioned' ($left.Count -eq 0) ($left -join ', ')
-    Add-Check 'KRB wallpaper is set' ($facts.Wallpaper -match 'krb-') $facts.Wallpaper
+    Add-Check 'The KRB Liquid Glass wallpaper is set' ($facts.Wallpaper -match 'krb-liquid-glass') $facts.Wallpaper
     Add-Check 'Microsoft Store is still provisioned' (@($facts.Appx) -contains 'Microsoft.WindowsStore')
     $notApplied = @($facts.Tweaks | Where-Object { $_ -notmatch '=(Applied|NotPresent)$' })
-    Add-Check 'Every tweak of the lite profile is applied' (@($facts.Tweaks).Count -gt 20 -and $notApplied.Count -eq 0) ($notApplied -join ', ')
+    Add-Check "Every tweak of the $expectedProfile profile is applied" (@($facts.Tweaks).Count -gt 20 -and $notApplied.Count -eq 0) ($notApplied -join ', ')
 }
 
 function Test-ControlCenter {

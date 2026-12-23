@@ -37,8 +37,8 @@
       "operations": [
         { "type": "registry", "hive": "HKCU", "key": "Control Panel\\Desktop", "name": "AutoColorization", "kind": "DWord", "value": 0 },
         { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\DWM", "name": "AccentColor", "kind": "DWord", "value": "0xFFB5742F" },
-        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\DWM", "name": "ColorizationColor", "kind": "DWord", "value": "0xC4D69A35" },
-        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\DWM", "name": "ColorizationAfterglow", "kind": "DWord", "value": "0xC4D69A35" },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\DWM", "name": "ColorizationColor", "kind": "DWord", "value": "0xC42F74B5" },
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\DWM", "name": "ColorizationAfterglow", "kind": "DWord", "value": "0xC42F74B5" },
         { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\DWM", "name": "ColorPrevalence", "kind": "DWord", "value": 0 },
         { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent", "name": "AccentColorMenu", "kind": "DWord", "value": "0xFFB5742F" },
         { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent", "name": "StartColorMenu", "kind": "DWord", "value": "0xFF965F28" },
@@ -47,8 +47,8 @@
     },
     {
       "id": "appearance.wallpaper",
-      "title": "Himal Dawn wallpaper",
-      "description": "Original KRB-W10-PE Himalayan wallpaper.",
+      "title": "Liquid Glass wallpaper",
+      "description": "The KRB-W10-PE monogram on black. Himal Dawn, Himal Night and Graphite are also included.",
       "category": "appearance",
       "profile": "standard",
       "operations": [

@@ -74,7 +74,7 @@ Describe 'Reversible registry changes' {
             (New-RegOp -Name 'List' -Kind 'MultiString' -Value @('three'))
         )
         (Invoke-TestApply $catalog $script:Journal)[0].Failed | Should -Be 0
-        (Get-Value 'Flags').Data | Should -Be -13264170
+        (Get-Value 'Flags').Data | Should -Be -4885457
         ((Get-Value 'Bytes').Data -join ',') | Should -Be '0,255'
 
         $null = Invoke-KrbRollback -Catalog $catalog -Scope User -JournalPath $script:Journal

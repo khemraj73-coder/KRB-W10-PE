@@ -359,14 +359,14 @@ function New-CcAppearancePage {
         if (Test-Path -LiteralPath $path) {
             $source = [System.Drawing.Image]::FromFile($path)
             $thumb = New-Object System.Windows.Forms.PictureBox
-            $thumb.Size = New-Object System.Drawing.Size((px 150), (px 84))
+            $thumb.Size = New-Object System.Drawing.Size((px 144), (px 81))
             $thumb.SizeMode = 'Zoom'
-            $thumb.Image = New-Object System.Drawing.Bitmap($source, (px 150), (px 84))
+            $thumb.Image = New-Object System.Drawing.Bitmap($source, (px 144), (px 81))
             $thumb.AccessibleName = (T $choice[1]).Replace('&', '')
             $source.Dispose()
             $column.Controls.Add($thumb)
         }
-        $button = New-CcButton (T $choice[1]) { Invoke-Safely { Start-KrbCli @('wallpaper', $this.Tag) } } -Width 150
+        $button = New-CcButton (T $choice[1]) { Invoke-Safely { Start-KrbCli @('wallpaper', $this.Tag) } } -Width 144
         $button.Tag = $choice[0]
         $column.Controls.Add($button)
         $row.Controls.Add($column)
