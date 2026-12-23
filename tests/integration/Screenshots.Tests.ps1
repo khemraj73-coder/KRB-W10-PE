@@ -33,7 +33,7 @@ Describe 'Screens' {
 
         # The opening screen, compiled and drawn by Windows PowerShell 5.1 as in Windows PE.
         $frames = @(Get-ChildItem -Path (Join-Path $folder 'splash') -Filter *.png | Sort-Object Name)
-        $frames.Count | Should -Be 6
+        $frames.Count | Should -Be 7
         $width, $height = $Size -split 'x' | ForEach-Object { [int] $_ }
         $scale = [math]::Min($width / 958, $height / 742)
         $left = ($width - 958 * $scale) / 2
@@ -43,7 +43,8 @@ Describe 'Screens' {
         $end = New-Object System.Drawing.Bitmap($frames[-1].FullName)
         try {
             "$($end.Width)x$($end.Height)" | Should -Be $Size
-            # The progress bar (middle at 673 of the 742-unit stage): not there at first, full at the end.
+            # The progress bar (middle at 673 of the 742-unit stage): not there at first, full at the end
+            # and while waiting for the installer.
             $bar = [int] [math]::Floor($top + 673.4 * $scale)
             $start.GetPixel([int] ($width / 2), $bar).GetBrightness() | Should -BeLessThan 0.1
             $end.GetPixel([int] ($width / 2), $bar).GetBrightness() | Should -BeGreaterThan 0.6

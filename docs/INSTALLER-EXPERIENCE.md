@@ -28,9 +28,10 @@ are untested.
 ## Opening screen
 About five seconds on a black screen: the owner's glass K with a light pulse running through the
 tube, the name `KRB-W10-PE` in Montserrat and a glowing progress bar. `KrbSplash.cs` draws it at the
-screen's own resolution, because Windows PE has no browser or video engine. It plays on its own
-thread while the installer reads the hardware and the installation media, plays at least once and
-repeats while the installer is still loading. Any key or a click skips it. If it cannot be shown,
+screen's own resolution, because Windows PE has no browser or video engine. It runs on its own
+thread while the installer reads the hardware and the installation media. It plays at least once;
+if the installer is still loading then, the bar stays full and the light keeps circling the K.
+Any key or a click skips it. If it cannot be shown,
 the installer logs the reason and continues without it. On a PC,
 `src\installer\Start-KrbInstaller.ps1 -Preview -PreviewSize 1920x1080` shows it (nothing is
 installed).

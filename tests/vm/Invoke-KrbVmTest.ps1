@@ -425,7 +425,8 @@ function Test-InstalledSystem {
     Add-Check 'First sign-in look applied' ((& $log 'first-run.log') -match 'First sign-in settings applied')
     Add-Check 'Installer log kept with the installation; installer had the keyboard' ((& $log 'installer.log') -match 'Installer has the keyboard: True')
     $opening = [regex]::Match((& $log 'installer.log'), 'Opening screen (\w+) after [\d.,]+ s: (\d+) frames, [\d.,]+ ms to draw each, had the keyboard: (\w+)')
-    Add-Check 'The opening screen played smoothly before the first page' ($opening.Success -and $opening.Groups[1].Value -eq 'played' -and [int] $opening.Groups[2].Value -ge 60) $opening.Value
+    # "skipped" passes too: on a fast VM the boot key presses of Start-FromDvd reach it.
+    Add-Check 'The opening screen ran smoothly before the first page' ($opening.Success -and [int] $opening.Groups[2].Value -ge 60) $opening.Value
     Add-Check 'The opening screen had the keyboard, so a key skips it' ($opening.Success -and $opening.Groups[3].Value -eq 'True')
     $errors = @(foreach ($name in $facts.Logs.Keys) { $facts.Logs[$name] -split "`r?`n" | Where-Object { $_ -match '\[ERROR\]' } | ForEach-Object { "$name $_" } })
     Add-Check 'No errors in the KRB logs' ($errors.Count -eq 0) (@($errors | Select-Object -First 5) -join ' | ')

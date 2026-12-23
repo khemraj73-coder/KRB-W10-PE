@@ -154,6 +154,13 @@ namespace Krb
             double p = Clamp((t - 2.4) / 2.25);
             fill = p < .12 ? .25 * p : .03 + .97 * EaseOut((p - .12) / .88);
             bar = Clamp((t - 2.4) / .18) * (1 - .18 * Smooth(4.65, 5.04, t));
+            // Still loading after the end: the bar stays full and the light goes on round the K.
+            if (t > Duration)
+            {
+                double after = t - Duration;
+                alpha += .4 * Smooth(0, .8, after);
+                head = (head + .32 * (after < .8 ? after * after / 1.6 : after - .4)) % 1;
+            }
         }
 
         // ------------------------------------------------------------------------------------ static
@@ -777,7 +784,7 @@ namespace Krb
     }
 
     // Shows the animation full screen on its own thread, so the installer loads meanwhile. It plays
-    // at least once; a key or a click skips it. It repeats until the installer is ready.
+    // at least once, unless a key or a click skips it, and goes on until the installer is ready.
     public sealed class SplashWindow
     {
         readonly string logo, font;
@@ -872,10 +879,8 @@ namespace Krb
                             if (!over && elapsed - last < .03) return;
                             if (!over || !skip)
                             {
-                                // Ends on the finished picture; repeats while the installer loads.
-                                double t = over && elapsed < SplashRenderer.Duration + .5 ? SplashRenderer.Duration : elapsed % SplashRenderer.Duration;
                                 Stopwatch draw = Stopwatch.StartNew();
-                                renderer.Render(t);
+                                renderer.Render(elapsed);
                                 using (Graphics g = form.CreateGraphics())
                                 {
                                     Blit(g, renderer, pin, renderer.TubeArea);

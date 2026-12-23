@@ -31,8 +31,6 @@ jobs:
           - { name: stock, firmware: uefi, windows: stock, memory: 4 } # unchanged Windows 10, for comparison
     runs-on: windows-2022
     timeout-minutes: 240
-    permissions:
-      contents: write # TEMPORARY, for "Publish results (temporary)"
     steps:
       - uses: actions/checkout@v5
 
@@ -106,10 +104,3 @@ jobs:
         with:
           name: vm-boot-results-${{ matrix.name }}
           path: results
-      # TEMPORARY: makes results readable through api.github.com while this is developed.
-      - name: Publish results (temporary)
-        if: always() && startsWith(github.ref, 'refs/heads/arena/')
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: ./tests/integration/Publish-ResultBlob.ps1 -Path results -Label vm-boot-${{ matrix.name }}

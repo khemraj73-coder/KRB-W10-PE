@@ -1134,7 +1134,8 @@ function Save-KrbSplashFrames {
     $logo, $font = Get-KrbSplashArguments
     New-Item -ItemType Directory -Force -Path $Folder | Out-Null
     $renderer = New-Object Krb.SplashRenderer($logo, $font, $Width, $Height)
-    foreach ($milliseconds in 100, 900, 1900, 2700, 3600, 5040) {
+    # The last frame is from the wait for a slow installer.
+    foreach ($milliseconds in 100, 900, 1900, 2700, 3600, 5040, 6500) {
         $watch = [System.Diagnostics.Stopwatch]::StartNew()
         $renderer.Render($milliseconds / 1000)
         Write-KrbLog ('Opening screen at {0} ms drawn in {1:0} ms' -f $milliseconds, $watch.Elapsed.TotalMilliseconds)

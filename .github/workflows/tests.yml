@@ -60,27 +60,6 @@ jobs:
           New-Item -ItemType Directory -Force results | Out-Null
           & powershell -NoProfile -ExecutionPolicy Bypass -File tests/Invoke-KrbTests.ps1 -Integration -ResultPath results/tests.xml 2>&1 | Tee-Object -FilePath results/tests.log
           exit $LASTEXITCODE
-      # TEMPORARY: every frame of the opening screen, drawn by the installer's own renderer, for a preview video.
-      - name: Render opening screen frames (temporary)
-        shell: powershell
-        run: |
-          Add-Type -AssemblyName System.Drawing, System.Windows.Forms
-          Add-Type -Path src\installer\KrbSplash.cs -ReferencedAssemblies System.Windows.Forms, System.Drawing
-          $folder = (New-Item -ItemType Directory -Force results\video).FullName
-          $renderer = New-Object Krb.SplashRenderer("$PWD\assets\branding\krb-logo-source.jpg", "$PWD\assets\splash\Montserrat-Regular.ttf", 1280, 720)
-          $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
-          $quality = New-Object System.Drawing.Imaging.EncoderParameters(1)
-          $quality.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, [long] 95)
-          $total = 0.0
-          foreach ($i in 0..151) {
-            $watch = [System.Diagnostics.Stopwatch]::StartNew()
-            $renderer.Render([math]::Min($i / 30.0, [Krb.SplashRenderer]::Duration))
-            $total += $watch.Elapsed.TotalMilliseconds
-            $bitmap = $renderer.ToBitmap()
-            $bitmap.Save((Join-Path $folder ('f{0:000}.jpg' -f $i)), $codec, $quality)
-            $bitmap.Dispose()
-          }
-          Write-Host ("::notice title=splash-render::{0:0.0} ms per frame at 1280x720" -f ($total / 152))
       - name: Upload screenshots and logs
         if: always()
         uses: actions/upload-artifact@v6
