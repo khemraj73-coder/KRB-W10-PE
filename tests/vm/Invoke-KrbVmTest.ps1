@@ -58,6 +58,8 @@ function Add-Check {
     $mark = 'FAIL'
     if ($Passed) { $mark = 'PASS' }
     Write-KrbVmLog "$mark  $Name  $Detail"
+    # Shows failures on the run page without downloading the results.
+    if (-not $Passed -and $env:GITHUB_ACTIONS) { Write-Host "::error title=VM check failed ($Firmware)::$Name $($Detail -replace '\r?\n', ' ')" }
 }
 
 function New-TestVm {
@@ -802,4 +804,5 @@ try {
 
 $failed = @($checks | Where-Object { -not $_.passed })
 Write-KrbVmLog "$($checks.Count - $failed.Count) of $($checks.Count) checks passed."
+if ($env:GITHUB_ACTIONS) { Write-Host "::notice title=VM test ($Firmware)::$($checks.Count - $failed.Count) of $($checks.Count) checks passed." }
 if ($failed.Count) { exit 1 }

@@ -31,8 +31,6 @@ jobs:
           - { name: stock, firmware: uefi, windows: stock, memory: 4 } # unchanged Windows 10, for comparison
     runs-on: windows-2022
     timeout-minutes: 240
-    permissions:
-      contents: write # TEMPORARY, for "Publish results (temporary)"
     steps:
       - uses: actions/checkout@v5
 
@@ -75,14 +73,22 @@ jobs:
         if: matrix.windows == 'krb'
         shell: powershell
         run: |
+          # Build from an ISO file, as docs\BUILD-GUIDE.md does, so that mounting one is tested too.
+          Import-Module ./src/builder/KrbBuild.psm1 -DisableNameChecking
+          $source = "$env:KRB_VM_WORK\windows10.iso"
+          New-KrbIsoFile -MediaDirectory "$env:KRB_VM_WORK\media" -OutputIso $source -Label 'W10_22H2' -Adk (Get-KrbAdk)
+          Remove-Item -Recurse -Force "$env:KRB_VM_WORK\media"
           try {
-            ./scripts/Build-ISO.ps1 -IsoPath "$env:KRB_VM_WORK\media" -Yes -Compression fast -WorkDirectory "$env:KRB_VM_WORK\work" -OutputIso "$env:KRB_VM_WORK\out\KRB-test.iso"
+            ./scripts/Build-ISO.ps1 -IsoPath $source -Yes -Compression fast -WorkDirectory "$env:KRB_VM_WORK\work" -OutputIso "$env:KRB_VM_WORK\out\KRB-test.iso"
+          } catch {
+            "::error title=ISO build failed::$($_.Exception.Message -replace '\r?\n', ' ')"
+            throw
           } finally {
             New-Item -ItemType Directory -Force results\build | Out-Null
             Get-ChildItem "$env:KRB_VM_WORK\out" -Recurse -File -Include *.log, *.json, *.sha256 -ErrorAction SilentlyContinue |
               Where-Object { $_.Length -lt 5MB } | Copy-Item -Destination results\build
           }
-          Remove-Item -Recurse -Force "$env:KRB_VM_WORK\media"
+          Remove-Item -LiteralPath $source -Force
 
       - name: Install it in a virtual machine
         shell: powershell
@@ -98,10 +104,3 @@ jobs:
         with:
           name: vm-boot-results-${{ matrix.name }}
           path: results
-      # TEMPORARY: makes results readable through api.github.com while this is developed.
-      - name: Publish results (temporary)
-        if: always() && startsWith(github.ref, 'refs/heads/arena/')
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: ./tests/integration/Publish-ResultBlob.ps1 -Path results -Label vm-boot-${{ matrix.name }}
