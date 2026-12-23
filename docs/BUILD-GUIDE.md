@@ -25,7 +25,7 @@ Open **Windows PowerShell as administrator** in the repository folder:
 The script shows the images on the media and asks you to confirm the Windows 10 Pro index. It
 never assumes an index number. It then builds into `out\`:
 
-- `KRB-W10-PE-1.0.0-x64-en-us.iso`, bootable on UEFI and BIOS PCs;
+- `KRB-W10-PE-1.0.1-x64-en-us.iso`, bootable on UEFI and BIOS PCs;
 - the matching `.sha256` checksum and `.manifest.json` (source hash, image version, removed
   apps and tool versions);
 - logs in `out\logs\`.
