@@ -1,0 +1,83 @@
+{
+  "pack": "KRB-W10-PE Glass Fluent Hybrid",
+  "version": "1.0.0",
+  "style": {
+    "base": "Fluent",
+    "finish": "subtle-glass",
+    "palette": [
+      "#DFF7FF",
+      "#8ADFFF",
+      "#36A8FF",
+      "#1264C8",
+      "#F4F0E7"
+    ],
+    "motion": "none-in-file"
+  },
+  "icons": [
+    {
+      "name": "desktop",
+      "source": "assets/icons/glass-fluent/desktop.svg",
+      "output": "desktop.ico"
+    },
+    {
+      "name": "folder",
+      "source": "assets/icons/glass-fluent/folder.svg",
+      "output": "folder.ico"
+    },
+    {
+      "name": "recycle-bin",
+      "source": "assets/icons/glass-fluent/recycle-bin.svg",
+      "output": "recycle-bin.ico"
+    },
+    {
+      "name": "settings",
+      "source": "assets/icons/glass-fluent/settings.svg",
+      "output": "settings.ico"
+    },
+    {
+      "name": "network",
+      "source": "assets/icons/glass-fluent/network.svg",
+      "output": "network.ico"
+    },
+    {
+      "name": "power",
+      "source": "assets/icons/glass-fluent/power.svg",
+      "output": "power.ico"
+    },
+    {
+      "name": "security",
+      "source": "assets/icons/glass-fluent/security.svg",
+      "output": "security.ico"
+    },
+    {
+      "name": "photos",
+      "source": "assets/icons/glass-fluent/photos.svg",
+      "output": "photos.ico"
+    },
+    {
+      "name": "store",
+      "source": "assets/icons/glass-fluent/store.svg",
+      "output": "store.ico"
+    },
+    {
+      "name": "terminal",
+      "source": "assets/icons/glass-fluent/terminal.svg",
+      "output": "terminal.ico"
+    },
+    {
+      "name": "camera",
+      "source": "assets/icons/glass-fluent/camera.svg",
+      "output": "camera.ico"
+    },
+    {
+      "name": "home",
+      "source": "assets/icons/glass-fluent/home.svg",
+      "output": "home.ico"
+    },
+    {
+      "name": "document",
+      "source": "assets/icons/glass-fluent/document.svg",
+      "output": "document.ico"
+    }
+  ]
+}

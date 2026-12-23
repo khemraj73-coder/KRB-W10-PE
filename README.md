@@ -31,6 +31,10 @@ The ISO, its SHA-256 and a build manifest appear in `out\`. Test it in a virtual
 
 The primary identity now uses the supplied **Liquid Glass Monogram** reference: a translucent silver/ice-blue ribbon mark on a deep-black canvas with the `KRB-W10-PE` wordmark. SVG masters are in `assets/branding/`; see [Visual Identity](docs/VISUAL-IDENTITY.md), [Visual Design System](docs/VISUAL-DESIGN-SYSTEM.md), and [Installer Experience](docs/INSTALLER-EXPERIENCE.md).
 
+## Glass Fluent Hybrid icon pack
+
+Original Glass Fluent Hybrid SVG artwork is in [`assets/icons/glass-fluent/`](assets/icons/glass-fluent/). Build multi-resolution Windows `.ico` files locally with `scripts/Build-IconPack.ps1` (requires ImageMagick). The builder only creates icon files; it does not change registry settings or Windows system files. See the icon pack README for details.
+
 ## Master implementation prompt
 
 The full implementation brief for AI coding agents is in [MASTER-PROMPT.md](MASTER-PROMPT.md). Treat it as the project source of truth.
