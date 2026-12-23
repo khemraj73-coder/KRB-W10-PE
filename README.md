@@ -1,5 +1,7 @@
 # KRB-W10-PE
 
+<p align="center"><img src="assets/branding/krb-logo-512.png" alt="KRB-W10-PE logo" width="320"></p>
+
 **KRB-W10-PE** is a personal, lightweight Windows 10 Pro customization project with its own Liquid Glass visual identity, Nepali language support, a redesigned installation experience, reversible performance tuning, and safe, reproducible builds.
 
 > **Important:** This project does not include Windows binaries, activation keys, Microsoft proprietary assets, or a prebuilt Windows ISO. Build locally from official Microsoft installation media and use a valid license. Windows 10 reached end of support on 14 October 2025; eligible devices should enroll in Microsoft's Extended Security Updates (ESU) or move to a supported Windows release.
@@ -29,7 +31,7 @@ The ISO, its SHA-256 and a build manifest appear in `out\`. Test it in a virtual
 
 ## Current design direction
 
-The primary identity now uses the supplied **Liquid Glass Monogram** reference: a translucent silver/ice-blue ribbon mark on a deep-black canvas with the `KRB-W10-PE` wordmark. SVG masters are in `assets/branding/`; see [Visual Identity](docs/VISUAL-IDENTITY.md), [Visual Design System](docs/VISUAL-DESIGN-SYSTEM.md), and [Installer Experience](docs/INSTALLER-EXPERIENCE.md).
+The primary identity is the owner's **Liquid Glass Monogram**: a translucent silver/ice-blue glass K on a deep-black canvas with `KRB-W10-PE` below it, used as it is from `assets/branding/krb-logo-source.jpg`. See [Visual Identity](docs/VISUAL-IDENTITY.md), [Visual Design System](docs/VISUAL-DESIGN-SYSTEM.md), and [Installer Experience](docs/INSTALLER-EXPERIENCE.md).
 
 ## Glass Fluent Hybrid icon pack
 
@@ -50,7 +52,7 @@ The project uses official Windows 10 Pro 22H2 x64 media as its base. Windows ADK
 - `scripts/Test-System.ps1` — quick read-only system summary (`krb health` checks much more).
 - `src/` — builder, Windows PE installer, Control Center and the `krb` command line.
 - `config/` — project defaults and safety policy, tweaks, protected items and texts, with JSON schemas.
-- `assets/` — logo masters, icon pack, generated artwork (`tools/make_assets.py`) and the Poppins fonts.
+- `assets/` — the logo, icon pack, generated artwork (`tools/make_assets.py`) and the Poppins fonts.
 - `tests/` — Pester tests and the VM boot test.
 - `.github/workflows/` — checks and tests on Windows, including a VM boot test that builds a throwaway ISO and installs it. No ISO is published.
 
@@ -64,10 +66,11 @@ The project uses official Windows 10 Pro 22H2 x64 media as its base. Windows ADK
 
 ## Status
 
-Version 1.0.0. The VM boot test builds the ISO from a Windows 10 22H2 ISO (made from Microsoft's
-download), installs it in Hyper-V virtual machines (UEFI with Secure Boot and 4 GB RAM; legacy BIOS
-with 8 GB) and checks the desktop, drivers, security settings, undo and Windows recovery. At 4 GB,
-KRB ran 16 fewer processes than unchanged Windows 10 Pro and committed less memory
+Version 1.0.1; since 1.0.0 only the logo has changed. The VM boot test, run on 1.0.0, builds the
+ISO from a Windows 10 22H2 ISO (made from Microsoft's download), installs it in Hyper-V virtual
+machines (UEFI with Secure Boot and 4 GB RAM; legacy BIOS with 8 GB) and checks the desktop,
+drivers, security settings, undo and Windows recovery. At 4 GB, KRB ran 16 fewer processes than
+unchanged Windows 10 Pro and committed less memory
 ([Performance](docs/PERFORMANCE.md)).
 
 It has **not** been tested on physical computers or from a USB drive; printing, Wi-Fi, Bluetooth and

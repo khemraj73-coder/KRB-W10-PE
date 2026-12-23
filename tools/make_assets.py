@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generates the KRB-W10-PE artwork: logo exports, wallpapers, icons and notification sound.
 
-The logo masters in assets/branding/*.svg are the source of truth for the Liquid Glass Monogram
-identity (docs/VISUAL-IDENTITY.md); every logo raster is rendered from them. The desktop icons use the
+assets/branding/krb-logo-source.jpg is the owner's logo (docs/VISUAL-IDENTITY.md); every logo
+raster is cut or resized from it, nothing is redrawn. The desktop icons use the
 Glass Fluent pack in assets/icons/glass-fluent. Other shapes are drawn by this script (no third-party
 artwork). Text is stored as outlines, so the SVG files need no installed fonts.
 
@@ -87,52 +87,46 @@ class Font:
 
 # ------------------------------------------------------------------------------------------- logo
 
-def master(name):
-    return (BRANDING / f"{name}.svg").read_text(encoding="utf-8")
+# The owner's logo image, byte for byte. Boxes are in its pixels (1024 x 1024).
+LOGO_SOURCE = BRANDING / "krb-logo-source.jpg"
+MARK_BOX = (271, 276, 741, 746)   # a square around the K and its glow
 
 
-def inner_svg(svg):
-    """The content of an SVG document, to nest it in another one."""
-    return svg[svg.index(">", svg.index("<svg")) + 1:svg.rindex("</svg>")]
+def logo_image(box=None, size=None):
+    """The source (or a part of it), with the faint JPEG noise of its black background removed."""
+    image = Image.open(LOGO_SOURCE).convert("RGB")
+    if box:
+        image = image.crop(box)
+    if size:
+        image = image.resize(size, Image.LANCZOS)
+    data = np.asarray(image).copy()
+    data[data.max(axis=2) <= 2] = 0
+    return Image.fromarray(data)
 
 
-MARK_VIEW = "329.5 244.5 540 540"   # the square view box of krb-mark-mono.svg
+def on_dark(image):
+    """Makes black transparent, so the logo sits on dark panels and looks as it does on black.
 
-
-def small_mark(weight, solid=False):
-    """The ribbon with heavier strokes, for small sizes where the thin glass layers would blur."""
-    mono = master("krb-mark-mono")
-    path = re.search(r'<path d="([^"]+)"', mono).group(1)
-    tube = re.search(r'<linearGradient id="tube".*?</linearGradient>', mono, re.S).group(0)
-
-    def stroke(color, width, opacity=1.0):
-        return (f'<path d="{path}" fill="none" stroke="{color}" stroke-width="{width:.0f}" '
-                f'stroke-linecap="round" stroke-linejoin="round" opacity="{opacity}"/>')
-
-    if solid:
-        return stroke("#cfe8fc", weight)
-    return (f"<defs>{tube}</defs>" + stroke("#0c1725", weight + 16) + stroke("url(#tube)", weight) +
-            stroke("#f4fbff", weight * 0.18, 0.85))
+    Alpha is the brightest channel and the colours are divided by it, so compositing over black gives
+    back exactly the source pixels.
+    """
+    data = np.asarray(image, dtype=np.float32)
+    alpha = data.max(axis=2, keepdims=True)
+    colour = np.where(alpha > 0, data * 255 / np.maximum(alpha, 1), 0)
+    return Image.fromarray(np.dstack([colour, alpha]).round().astype(np.uint8))
 
 
 def make_logo():
-    """Raster exports of the committed SVG masters (which are not rewritten here)."""
+    """Square exports of the whole logo, and the K alone."""
     BRANDING.mkdir(parents=True, exist_ok=True)
-    logo = master("krb-logo")
-    render(logo, 256, 256).save(BRANDING / "krb-logo-256.png", optimize=True)
-    render(logo, 512, 512).save(BRANDING / "krb-logo-512.png", optimize=True)
+    for side in (256, 512):
+        logo_image(size=(side, side)).save(BRANDING / f"krb-logo-{side}.png", optimize=True)
 
-    wordmark = master("krb-wordmark")
-    width, height = map(int, re.search(r'<svg[^>]*?width="(\d+)"[^>]*?height="(\d+)"', wordmark).groups())
-    render(wordmark, width, height).convert("RGB").save(BRANDING / "krb-wordmark.png", optimize=True)
-
-    # The mark alone, transparent: installer sidebar and guide pages (full glass), Control Center header
-    # (heavier strokes, drawn at about 60 px), and the System properties logo on black.
-    render(master("krb-mark-mono"), 256, 256).save(BRANDING / "krb-mark-256.png", optimize=True)
-    render(svg_doc(128, 128, small_mark(48), MARK_VIEW), 128, 128).save(BRANDING / "krb-mark-128.png", optimize=True)
-    black = f'<rect x="329.5" y="244.5" width="540" height="540" fill="#000"/>'
-    oem = svg_doc(240, 240, black + small_mark(44), MARK_VIEW)
-    render(oem, 240, 240).convert("RGB").save(BRANDING / "krb-oemlogo.png", optimize=True)
+    # The K alone: installer sidebar and guide pages (256), Control Center header (128), and the
+    # System properties logo, which Windows shows as a bitmap and so keeps the black square.
+    on_dark(logo_image(MARK_BOX, (256, 256))).save(BRANDING / "krb-mark-256.png", optimize=True)
+    on_dark(logo_image(MARK_BOX, (128, 128))).save(BRANDING / "krb-mark-128.png", optimize=True)
+    logo_image(MARK_BOX, (240, 240)).save(BRANDING / "krb-oemlogo.png", optimize=True)
 
 
 # ------------------------------------------------------------------------------------- wallpapers
@@ -285,15 +279,6 @@ def graphite_svg(width=1920, height=1080):
     return svg_doc(width, height, body)
 
 
-def liquid_glass_svg(width, height, size):
-    """The square logo lockup on pure black, as in the reference image; size is its side in pixels."""
-    x, y = (width - size) / 2, height * 0.47 - size / 2
-    body = (f'<rect width="{width}" height="{height}" fill="#000"/>'
-            f'<svg x="{x:.1f}" y="{y:.1f}" width="{size}" height="{size}" viewBox="0 0 1024 1024">'
-            f'{inner_svg(master("krb-logo"))}</svg>')
-    return svg_doc(width, height, body)
-
-
 def finish(image, path, seed, quality=90):
     """Adds fine grain (prevents colour banding) and saves a JPEG."""
     rng = np.random.default_rng(seed)
@@ -306,12 +291,13 @@ def finish(image, path, seed, quality=90):
 def make_wallpapers():
     out = ASSETS / "wallpapers"
     out.mkdir(parents=True, exist_ok=True)
-    # The default wallpaper and the installer background: flat black, so no grain.
+    # The default wallpaper and the installer background: the logo image on black, so no grain.
     for width, height, size, name in ((1920, 1080, 720, "krb-liquid-glass-1920x1080.jpg"),
                                       (3840, 2160, 1440, "krb-liquid-glass-3840x2160.jpg"),
                                       (1024, 768, 560, "krb-setup-background-1024x768.jpg")):
-        image = render(liquid_glass_svg(width, height, size), width, height).convert("RGB")
-        image.save(out / name, quality=92, optimize=True, progressive=True, subsampling=0)
+        image = Image.new("RGB", (width, height))
+        image.paste(logo_image(size=(size, size)), ((width - size) // 2, round(height * 0.47 - size / 2)))
+        image.save(out / name, quality=95, optimize=True, progressive=True, subsampling=0)
     finish(render(dawn_svg(), 1920, 1080), out / "krb-himal-dawn-1920x1080.jpg", 1)
     finish(render(dawn_svg(width=3840, height=2160), 3840, 2160), out / "krb-himal-dawn-3840x2160.jpg", 2, 86)
     finish(render(night_svg(), 1920, 1080), out / "krb-lock-screen-1920x1080.jpg", 3)
@@ -340,12 +326,17 @@ def icon_bin_full():
 
 
 def icon_control_center(size):
-    """The ribbon on a black tile, with heavier strokes at small sizes."""
-    mark = small_mark(100, solid=True) if size <= 24 else small_mark(62 if size <= 48 else 46)
-    body = ('<rect x="8" y="8" width="240" height="240" rx="54" fill="#05070a"/>'
-            '<rect x="8" y="8" width="240" height="240" rx="54" fill="none" stroke="#35506b" stroke-width="4"/>'
-            f'<svg x="22" y="22" width="212" height="212" viewBox="{MARK_VIEW}">{mark}</svg>')
-    return svg_doc(256, 256, body)
+    """The K on a black tile. At 16 to 32 px the thin glass is brightened so that it stays visible."""
+    tile = render(svg_doc(256, 256, '<rect x="8" y="8" width="240" height="240" rx="54" fill="#000" '
+                                    'stroke="#35506b" stroke-width="4"/>'), size, size)
+    inner = round(size * 232 / 256)
+    mark = logo_image(MARK_BOX, (inner, inner))
+    gamma = 0.5 if size <= 24 else 0.7 if size <= 32 else 1.0
+    if gamma != 1.0:
+        data = np.asarray(mark, dtype=np.float32) / 255
+        mark = Image.fromarray((np.power(data, gamma) * 255).round().astype(np.uint8))
+    tile.alpha_composite(on_dark(mark), ((size - inner) // 2,) * 2)
+    return tile
 
 
 def icon_guide():
@@ -388,10 +379,10 @@ def dib(image):
 
 
 def write_ico(path, document, sizes=(16, 20, 24, 32, 40, 48, 64, 128, 256)):
-    """document is an SVG string, or a function of the pixel size for icons with small-size variants."""
+    """document is an SVG string, or a function of the pixel size that returns an image."""
     entries = []
     for size in sizes:
-        image = render(document(size) if callable(document) else document, size, size)
+        image = document(size) if callable(document) else render(document, size, size)
         if size >= 256:
             buf = io.BytesIO()
             image.save(buf, format="PNG", optimize=True)
@@ -421,8 +412,8 @@ def make_icons():
         "guide-nepali": icon_guide_nepali(),
     }
     for name, document in icons.items():
-        source = document(256) if callable(document) else document
-        (out / "svg" / f"{name}.svg").write_text(source.rstrip("\n") + "\n", encoding="utf-8")
+        if isinstance(document, str):
+            (out / "svg" / f"{name}.svg").write_text(document.rstrip("\n") + "\n", encoding="utf-8")
         write_ico(out / f"{name}.ico", document)
 
 

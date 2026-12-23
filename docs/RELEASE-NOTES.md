@@ -1,5 +1,11 @@
 # Release notes
 
+## 1.0.1
+
+- The logo is now the owner's glass K itself, in place of the redrawn mark: wallpaper, installer,
+  Control Center and its icon, guide pages and System properties.
+- Nothing else in the product changed. The VM boot test ran on 1.0.0 and was not repeated.
+
 ## 1.0.0
 
 First version of KRB-W10-PE for Windows 10 Pro 22H2 x64.

@@ -12,7 +12,7 @@ Create a distinctive, lightweight Windows 10 Pro personal-edition experience wit
 - Repository is public. Never commit proprietary Windows media, activation keys, credentials, or personal data.
 
 ## Liquid Glass visual identity
-The primary mark is the Liquid Glass Monogram: one continuous translucent ribbon in silver and ice-blue on pure black, with `KRB-W10-PE` below it. The SVG masters in `assets/branding/` and `docs/VISUAL-IDENTITY.md` define it. Wallpapers, iconography (the Glass Fluent pack), installer identity and desktop theme follow it. Do not use militaristic or hate-associated imagery. Do not imply Microsoft endorsement.
+The primary mark is the Liquid Glass Monogram: the owner's glass K, one continuous translucent tube in silver and ice-blue on pure black, with `KRB-W10-PE` below it. `assets/branding/krb-logo-source.jpg` and `docs/VISUAL-IDENTITY.md` define it. Wallpapers, iconography (the Glass Fluent pack), installer identity and desktop theme follow it. Do not use militaristic or hate-associated imagery. Do not imply Microsoft endorsement.
 
 Use black, silver and ice-blue (values in `config/profile.json`). Support Nepali Devanagari and English, and keep the Nepali character through the Bikram Sambat date, Nepal time and Himalayan wallpapers. Glass effects must be subtle and have a low-memory/opaque fallback.
 
