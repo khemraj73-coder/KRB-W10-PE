@@ -29,8 +29,10 @@ connected only for the network and Windows Update checks.
 On 2026-12-22 the owner replaced the earlier gold स्वस्तिक mark with the Liquid Glass Monogram
 (docs/VISUAL-IDENTITY.md). The interface uses the same black, silver and ice-blue, and the desktop
 icons come from the owner's Glass Fluent pack. The Nepali character stays in the language, the
-Bikram Sambat date, Nepal time and the Himalayan wallpapers. The SVG masters in assets/branding are
-the source of truth for the logo.
+Bikram Sambat date, Nepal time and the Himalayan wallpapers.
+
+The logo is the owner's image, assets/branding/krb-logo-source.jpg, used as it is. An earlier SVG
+redraw did not match it and was removed; the raster files are now cut and resized from the image.
 
 ## Installer: a front end, then Microsoft's Setup
 

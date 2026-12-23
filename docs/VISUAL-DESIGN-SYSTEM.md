@@ -18,7 +18,7 @@ Use accents sparingly and maintain readable contrast. Avoid text over busy wallp
 wallpapers keep their own colours.
 
 ## Brand identity
-The primary logo is the **Liquid Glass Monogram**: an original continuous glass-ribbon mark with a cool silver/ice-blue finish, on a deep black canvas. The exact wordmark is `KRB-W10-PE`. Do not reintroduce the previous gold cultural-symbol logo into primary branding. See [VISUAL-IDENTITY.md](VISUAL-IDENTITY.md) for asset usage and placement rules.
+The primary logo is the **Liquid Glass Monogram**: the owner's glass K, a continuous translucent tube with a cool silver/ice-blue finish, on a deep black canvas. The exact wordmark is `KRB-W10-PE`. Do not reintroduce the previous gold cultural-symbol logo into primary branding. See [VISUAL-IDENTITY.md](VISUAL-IDENTITY.md) for asset usage and placement rules.
 
 ## Effects and typography
 Use subtle translucency, fine borders, soft shadows, and restrained transitions. Provide opaque surfaces and reduced motion on low-memory or accessibility-sensitive systems. Avoid live video wallpaper and GPU-heavy blur. Use legible fonts with Devanagari support.
