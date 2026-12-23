@@ -1,7 +1,7 @@
 # KRB-W10-PE — Master Development Prompt
 
 ## Mission
-Create a distinctive, lightweight Windows 10 Pro personal-edition experience with a Nepali-inspired identity. Redesign the bootable installation experience, first-run setup, branding, desktop presentation, wallpapers, icons, and reversible tuning. This is a customization/deployment project built on official Microsoft media, not a new operating system.
+Create a distinctive, lightweight Windows 10 Pro personal-edition experience with its own Liquid Glass identity and Nepali language support. Redesign the bootable installation experience, first-run setup, branding, desktop presentation, wallpapers, icons, and reversible tuning. This is a customization/deployment project built on official Microsoft media, not a new operating system.
 
 ## Fixed decisions
 - Base: Windows 10 Pro 22H2 x64; detect and confirm the image index, never assume it.
@@ -11,10 +11,10 @@ Create a distinctive, lightweight Windows 10 Pro personal-edition experience wit
 - Tools: PowerShell, DISM, Windows ADK/WinPE, oscdimg, supported deployment mechanisms.
 - Repository is public. Never commit proprietary Windows media, activation keys, credentials, or personal data.
 
-## Nepali-inspired visual identity
-Create original KRB-W10-PE branding, a traditional auspicious Nepali/Hindu-Buddhist स्वस्तिक mark, wallpapers, iconography, installer identity, and desktop theme. Present the symbol respectfully in its traditional cultural context. Do not use Nazi/Hakenkreuz styling, militaristic imagery, or Nazi-associated typography. Do not imply Microsoft endorsement.
+## Liquid Glass visual identity
+The primary mark is the Liquid Glass Monogram: one continuous translucent ribbon in silver and ice-blue on pure black, with `KRB-W10-PE` below it. The SVG masters in `assets/branding/` and `docs/VISUAL-IDENTITY.md` define it. Wallpapers, iconography (the Glass Fluent pack), installer identity and desktop theme follow it. Do not use militaristic or hate-associated imagery. Do not imply Microsoft endorsement.
 
-Use graphite, warm ivory, restrained saffron/gold, and a calm accent. Support Nepali Devanagari and English. Glass effects must be subtle and have a low-memory/opaque fallback.
+Use black, silver and ice-blue (values in `config/profile.json`). Support Nepali Devanagari and English, and keep the Nepali character through the Bikram Sambat date, Nepal time and Himalayan wallpapers. Glass effects must be subtle and have a low-memory/opaque fallback.
 
 ## Installation experience
 Build a branded WinPE front-end using supported ADK/WinPE components. Provide welcome, language/keyboard guidance, hardware/source checks, edition confirmation, installation progress, error handling, and recovery guidance. Hand off to supported Windows Setup/deployment workflows. Not every native Windows Setup screen supports full re-skinning; disclose this limitation. Never patch protected binaries. Never format or repartition a disk without explicit confirmation.
