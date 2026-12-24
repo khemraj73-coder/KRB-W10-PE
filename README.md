@@ -66,7 +66,7 @@ The project uses official Windows 10 Pro 22H2 x64 media as its base. Windows ADK
 
 ## Status
 
-Version 1.0.1, plus the installer's opening animation (not yet released). The VM boot test builds
+Version 1.1.0. The installer opens with an animation of the logo. The VM boot test builds
 the ISO from a Windows 10 22H2 ISO (made from Microsoft's download), installs it in Hyper-V virtual
 machines (UEFI with Secure Boot and 4 GB RAM; legacy BIOS with 8 GB) and checks the opening
 animation, desktop, drivers, security settings, undo and Windows recovery. At 4 GB, KRB 1.0.0 ran

@@ -1,6 +1,6 @@
 # Release notes
 
-## Unreleased
+## 1.1.0
 
 - The installer opens with an animation: a light runs through the glass K above the name
   `KRB-W10-PE` and a glowing progress bar fills (about five seconds; any key or a click skips it).
