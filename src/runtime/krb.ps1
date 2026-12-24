@@ -210,6 +210,7 @@ function Invoke-Rollback {
         $results = @(Invoke-KrbRollback -Catalog $catalog -Id $Id -Scope User -Live -Policy $policy -JournalPath (Get-KrbJournalPath User))
         Show-Results $results
         if ($results.Count) { Send-KrbSettingChange }
+        if (-not $Id) { Restore-KrbRemovedApps -ConfigDirectory $catalog.ConfigDirectory }
         if (-not $admin) { $policyLater = Test-PolicyPending (Get-KrbJournalPath User) $Id }
     }
     $machineWork = $policyLater -or $UserSid -or (Test-JournalHas (Get-KrbJournalPath Machine) $Id) -or
@@ -231,7 +232,6 @@ function Invoke-Rollback {
     Restore-DefaultProfile $catalog
     if (-not $Id) { Remove-KrbDefaultLayout }
     Write-KrbLog 'Sign out or restart to complete the rollback.'
-    if (-not $Id) { Write-KrbLog "Apps the build removed are not reinstalled: run 'krb apps list', then 'krb apps restore <name>' or 'krb apps restore all'." }
 }
 
 function Invoke-Effects {

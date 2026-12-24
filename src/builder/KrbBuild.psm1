@@ -367,7 +367,7 @@ function Add-KrbWinPeFiles {
 }
 
 function Update-KrbBootImage {
-    param([string] $BootImage, [string] $MountDirectory, $Config, $Adk, [string] $Workspace, [string] $DriversPath)
+    param([string] $BootImage, [string] $MountDirectory, $Config, $Adk, [string] $Workspace, [string] $DriversPath, [string] $UpdatesPath)
     $index = Get-KrbSetupImageIndex -BootImage $BootImage
     New-Item -ItemType Directory -Force -Path $MountDirectory | Out-Null
     Set-ItemProperty -LiteralPath $BootImage -Name IsReadOnly -Value $false
@@ -381,6 +381,12 @@ function Update-KrbBootImage {
             if (Test-Path -LiteralPath $language) { Add-WindowsPackage -Path $MountDirectory -PackagePath $language | Out-Null }
         }
         Invoke-KrbNative -FilePath "$env:SystemRoot\System32\dism.exe" -ArgumentList @("/Image:$MountDirectory", "/Set-ScratchSpace:$($Config.winpe.scratchSpaceMB)") -Quiet
+        if ($UpdatesPath) {
+            foreach ($package in @(Get-ChildItem -LiteralPath $UpdatesPath -Recurse -File | Where-Object { $_.Extension -in '.msu', '.cab' } | Sort-Object Name)) {
+                Write-KrbLog "Adding update to Windows PE: $($package.Name)"
+                Add-WindowsPackage -Path $MountDirectory -PackagePath $package.FullName | Out-Null
+            }
+        }
         if ($DriversPath) { Add-WindowsDriver -Path $MountDirectory -Driver $DriversPath -Recurse | Out-Null }
         Add-KrbWinPeFiles -MountDirectory $MountDirectory -Workspace $Workspace
         $save = $true

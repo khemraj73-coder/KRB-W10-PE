@@ -707,6 +707,7 @@ function Add-KrbFailPage {
     Add-KrbContent (New-KrbLabel (T 'failTitle') 22 -Bold -Role danger)
     Add-KrbContent (New-KrbLabel ((T 'failBody') -f (Format-KrbExitCode $script:State.ExitCode)) 12)
     if ($script:State.Mode -eq 'erase') { Add-KrbContent (New-KrbLabel (T 'failUnchanged') 10.5 -Role muted) }
+    Add-KrbContent (New-KrbLabel (T 'failNext') 10.5 -Role muted)
     if ($script:State.ErrorLines.Count) {
         $box = New-Object System.Windows.Forms.TextBox
         $box.Multiline = $true
