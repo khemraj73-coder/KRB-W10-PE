@@ -18,6 +18,8 @@ jobs:
     name: Static and unit tests (${{ matrix.engine }})
     runs-on: windows-2022
     timeout-minutes: 20
+    permissions:
+      contents: write # TEMPORARY, for "Publish results (temporary)"
     strategy:
       fail-fast: false
       matrix:
@@ -34,11 +36,20 @@ jobs:
           New-Item -ItemType Directory -Force results | Out-Null
           & ${{ matrix.engine }} -NoProfile -ExecutionPolicy Bypass -File tests/Invoke-KrbTests.ps1 -ResultPath results/tests.xml 2>&1 | Tee-Object -FilePath results/tests.log
           exit $LASTEXITCODE
+      # TEMPORARY: makes results readable through api.github.com while this is developed.
+      - name: Publish results (temporary)
+        if: always() && startsWith(github.ref, 'refs/heads/arena/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./tests/integration/Publish-ResultBlob.ps1 -Path results -Label unit-${{ matrix.engine }}
 
   integration:
     name: Integration tests (Windows PowerShell 5.1)
     runs-on: windows-2022
     timeout-minutes: 45
+    permissions:
+      contents: write # TEMPORARY, for "Publish results (temporary)"
     env:
       KRB_SCREENSHOTS: ${{ github.workspace }}\results\screenshots
     steps:
@@ -55,3 +66,10 @@ jobs:
         with:
           name: integration-results
           path: results
+      # TEMPORARY: makes results readable through api.github.com while this is developed.
+      - name: Publish results (temporary)
+        if: always() && startsWith(github.ref, 'refs/heads/arena/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./tests/integration/Publish-ResultBlob.ps1 -Path results -Label integration
