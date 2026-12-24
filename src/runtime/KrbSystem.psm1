@@ -87,7 +87,7 @@ function Restore-KrbRemovedApps {
         if ($LASTEXITCODE -eq 0) { Write-KrbLog "$($app.title) reinstalled." 'OK' } else { $failed += $app.title }
     }
     if ($failed.Count) {
-        Write-KrbLog "Not reinstalled: $($failed -join ', '). Run 'krb apps restore <name|all>' when the internet works." 'WARN'
+        Write-KrbLog "Not reinstalled: $($failed -join ', '). Later, with winget and the internet, run 'krb apps restore <name|all>'." 'WARN'
     }
 }
 
