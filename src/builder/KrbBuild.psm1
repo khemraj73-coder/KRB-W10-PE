@@ -336,14 +336,16 @@ function Get-KrbSetupImageIndex {
 function Copy-KrbWinPePayload {
     param([string] $Destination)
     $repo = $script:RepoRoot
-    foreach ($dir in 'installer', 'config', 'assets\branding', 'assets\fonts') { New-Item -ItemType Directory -Force -Path (Join-Path $Destination $dir) | Out-Null }
-    foreach ($file in 'Start-KrbInstaller.ps1', 'KrbInstall.Core.psm1', 'start-installer.cmd') {
+    foreach ($dir in 'installer', 'config', 'assets\branding', 'assets\fonts', 'assets\splash') { New-Item -ItemType Directory -Force -Path (Join-Path $Destination $dir) | Out-Null }
+    foreach ($file in 'Start-KrbInstaller.ps1', 'KrbInstall.Core.psm1', 'KrbSplash.cs', 'start-installer.cmd') {
         Copy-Item -LiteralPath (Join-Path $repo "src\installer\$file") -Destination (Join-Path $Destination 'installer') -Force
     }
     Copy-Item -LiteralPath (Join-Path $repo 'src\common\KrbCommon.psm1') -Destination (Join-Path $Destination 'installer') -Force
     foreach ($file in 'profile.json', 'strings.json') { Copy-Item -LiteralPath (Join-Path $repo "config\$file") -Destination (Join-Path $Destination 'config') -Force }
-    Copy-Item -LiteralPath (Join-Path $repo 'assets\branding\krb-mark-256.png') -Destination (Join-Path $Destination 'assets\branding') -Force
+    foreach ($file in 'krb-mark-256.png', 'krb-logo-source.jpg') { Copy-Item -LiteralPath (Join-Path $repo "assets\branding\$file") -Destination (Join-Path $Destination 'assets\branding') -Force }
     Copy-Item -Path (Join-Path $repo 'assets\fonts\*') -Destination (Join-Path $Destination 'assets\fonts') -Recurse -Force
+    # The opening screen's font; kept apart from the fonts that are installed into Windows.
+    Copy-Item -Path (Join-Path $repo 'assets\splash\*') -Destination (Join-Path $Destination 'assets\splash') -Force
 }
 
 function Add-KrbWinPeFiles {

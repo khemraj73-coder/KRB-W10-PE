@@ -22,7 +22,7 @@ function Initialize-KrbVmConsole {
     New-Item -ItemType Directory -Force -Path $screens | Out-Null
     $script:Console = @{
         VmName = $VmName; Screens = $screens; Log = (Join-Path $ResultDirectory 'vm-test.log'); Tesseract = $Tesseract
-        Count = 0; LastKey = ''; LastSaved = [datetime]::MinValue
+        Count = 0; LastKey = ''; LastSaved = [datetime]::MinValue; Kept = @{}
     }
 }
 
@@ -108,12 +108,19 @@ function Save-KrbVmImage {
 }
 
 # Reads the screen text. -SaveAs keeps a picture; otherwise a picture is kept when the text changes.
+# -Keep (name = pattern) keeps one picture of a passing screen, the first time its text matches.
 function Read-KrbVmScreen {
-    param([string] $SaveAs)
+    param([string] $SaveAs, [hashtable] $Keep = @{})
     $bitmap = Get-KrbVmScreen
     if (-not $bitmap) { return '' }
     try {
         $text = Invoke-KrbTesseract -Bitmap $bitmap
+        foreach ($wanted in @($Keep.Keys)) {
+            if (-not $SaveAs -and -not $script:Console.Kept.ContainsKey($wanted) -and $text -match $Keep[$wanted]) {
+                $script:Console.Kept[$wanted] = $true
+                $SaveAs = $wanted
+            }
+        }
         $key = ($text -replace '[\d\W_]+', '').ToLowerInvariant()
         $changed = $key -ne $script:Console.LastKey -and ((Get-Date) - $script:Console.LastSaved).TotalSeconds -ge 30
         if ($SaveAs -or $changed) {
@@ -245,13 +252,14 @@ function Wait-KrbVmScreen {
         [Parameter(Mandatory)] [string] $Stage,
         [Parameter(Mandatory)] [System.Collections.IDictionary] $Pattern,
         [int] $TimeoutMinutes = 5,
-        [int] $IntervalSeconds = 5
+        [int] $IntervalSeconds = 5,
+        [hashtable] $Keep = @{}
     )
     $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
     $text = ''
     while ((Get-Date) -lt $deadline) {
         if ((Get-VM -Name $script:Console.VmName).State -eq 'Off') { return 'off' }
-        $text = Read-KrbVmScreen
+        $text = Read-KrbVmScreen -Keep $Keep
         foreach ($name in @($Pattern.Keys)) {
             if ($text -match $Pattern[$name]) {
                 Start-Sleep -Seconds 2

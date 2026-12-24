@@ -52,7 +52,7 @@ The project uses official Windows 10 Pro 22H2 x64 media as its base. Windows ADK
 - `scripts/Test-System.ps1` — quick read-only system summary (`krb health` checks much more).
 - `src/` — builder, Windows PE installer, Control Center and the `krb` command line.
 - `config/` — project defaults and safety policy, tweaks, protected items and texts, with JSON schemas.
-- `assets/` — the logo, icon pack, generated artwork (`tools/make_assets.py`) and the Poppins fonts.
+- `assets/` — the logo, icon pack, generated artwork (`tools/make_assets.py`) and the fonts.
 - `tests/` — Pester tests and the VM boot test.
 - `.github/workflows/` — checks and tests on Windows, including a VM boot test that builds a throwaway ISO and installs it. No ISO is published.
 
@@ -66,11 +66,11 @@ The project uses official Windows 10 Pro 22H2 x64 media as its base. Windows ADK
 
 ## Status
 
-Version 1.0.1; since 1.0.0 only the logo has changed. The VM boot test, run on 1.0.0, builds the
-ISO from a Windows 10 22H2 ISO (made from Microsoft's download), installs it in Hyper-V virtual
-machines (UEFI with Secure Boot and 4 GB RAM; legacy BIOS with 8 GB) and checks the desktop,
-drivers, security settings, undo and Windows recovery. At 4 GB, KRB ran 16 fewer processes than
-unchanged Windows 10 Pro and committed less memory
+Version 1.1.0. The installer opens with an animation of the logo. The VM boot test builds
+the ISO from a Windows 10 22H2 ISO (made from Microsoft's download), installs it in Hyper-V virtual
+machines (UEFI with Secure Boot and 4 GB RAM; legacy BIOS with 8 GB) and checks the opening
+animation, desktop, drivers, security settings, undo and Windows recovery. At 4 GB, KRB 1.0.0 ran
+16 fewer processes than unchanged Windows 10 Pro and committed less memory
 ([Performance](docs/PERFORMANCE.md)).
 
 It has **not** been tested on physical computers or from a USB drive; printing, Wi-Fi, Bluetooth and

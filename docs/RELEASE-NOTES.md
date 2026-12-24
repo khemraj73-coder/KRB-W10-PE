@@ -1,5 +1,11 @@
 # Release notes
 
+## 1.1.0
+
+- The installer opens with an animation: a light runs through the glass K above the name
+  `KRB-W10-PE` and a glowing progress bar fills (about five seconds; any key or a click skips it).
+- The VM boot test passed with it on UEFI with Secure Boot and on legacy BIOS.
+
 ## 1.0.1
 
 - The logo is now the owner's glass K itself, in place of the redrawn mark: wallpaper, installer,

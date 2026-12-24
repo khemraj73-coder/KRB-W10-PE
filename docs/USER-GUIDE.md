@@ -32,7 +32,8 @@ with -SplitForFat32.
 ## Install
 
 1. Start the PC from the USB drive (the boot menu key is often F12, F11, F9 or Esc). Press a key
-   when the screen asks you to.
+   when the screen asks you to. A short opening animation of the KRB logo plays while the installer
+   loads; any key or a click skips it.
 2. Welcome: the buttons at the top switch between English and Nepali, change the text size and
    turn on high contrast. Every screen works with the keyboard: Tab moves, Space or Enter
    chooses, and Alt plus the underlined letter is a shortcut.

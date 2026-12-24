@@ -12,6 +12,12 @@ Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins
 Licensed under the SIL Open Font License, Version 1.1; the full text is in assets/fonts/OFL.txt,
 which is installed next to the fonts.
 
+## Montserrat font
+
+assets/splash/Montserrat-Regular.ttf, used only by the installer's opening screen.
+Copyright 2024 The Montserrat.Git Project Authors (https://github.com/JulietaUla/Montserrat.git).
+Licensed under the SIL Open Font License, Version 1.1; the full text is in assets/splash/OFL.txt.
+
 ## Bikram Sambat calendar data
 
 config/nepali-calendar.json is derived from the npm package nepali-date-converter 3.4.2.
