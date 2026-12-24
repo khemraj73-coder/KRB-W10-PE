@@ -94,11 +94,16 @@ if (-not (Test-Path -LiteralPath (Join-Path $env:SystemRoot 'Fonts\Poppins-Regul
         if ([Krb.InstallerNative]::AddFontResourceEx($font.FullName, 0, [System.IntPtr]::Zero)) { $script:LoadedFonts += $font.FullName }
     }
 }
+# Noto Sans Devanagari draws the Nepali digits; Poppins draws them with Latin shapes. It is loaded
+# only for the installer and never installed into Windows.
+foreach ($font in @(Get-ChildItem -Path (Join-Path $script:Root 'assets\installer-font') -Filter *.ttf -ErrorAction SilentlyContinue)) {
+    if ([Krb.InstallerNative]::AddFontResourceEx($font.FullName, 0, [System.IntPtr]::Zero)) { $script:LoadedFonts += $font.FullName }
+}
 function Remove-KrbInstallerFont {
     foreach ($path in $script:LoadedFonts) { [void][Krb.InstallerNative]::RemoveFontResourceEx($path, 0, [System.IntPtr]::Zero) }
 }
 $installed = @((New-Object System.Drawing.Text.InstalledFontCollection).Families | ForEach-Object Name)
-$script:FontName = @('Poppins', 'Segoe UI', 'Nirmala UI', 'Microsoft Sans Serif') | Where-Object { $installed -contains $_ } | Select-Object -First 1
+$script:FontName = @('Noto Sans Devanagari', 'Poppins', 'Segoe UI', 'Nirmala UI', 'Microsoft Sans Serif') | Where-Object { $installed -contains $_ } | Select-Object -First 1
 if (-not $script:FontName) { $script:FontName = [System.Drawing.SystemFonts]::DefaultFont.FontFamily.Name }
 Write-KrbLog "UI font: $($script:FontName)"
 

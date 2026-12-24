@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The installer's text uses Noto Sans Devanagari, so the Nepali digits show their own shapes.
 - The opening screen can be turned off with `installer.openingScreen` in `config/profile.json`.
 - `krb rollback` now says which removed apps it does not reinstall, and how to restore them.
 

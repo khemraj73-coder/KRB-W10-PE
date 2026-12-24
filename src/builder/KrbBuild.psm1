@@ -336,7 +336,7 @@ function Get-KrbSetupImageIndex {
 function Copy-KrbWinPePayload {
     param([string] $Destination)
     $repo = $script:RepoRoot
-    foreach ($dir in 'installer', 'config', 'assets\branding', 'assets\fonts', 'assets\splash') { New-Item -ItemType Directory -Force -Path (Join-Path $Destination $dir) | Out-Null }
+    foreach ($dir in 'installer', 'config', 'assets\branding', 'assets\fonts', 'assets\splash', 'assets\installer-font') { New-Item -ItemType Directory -Force -Path (Join-Path $Destination $dir) | Out-Null }
     foreach ($file in 'Start-KrbInstaller.ps1', 'KrbInstall.Core.psm1', 'KrbSplash.cs', 'start-installer.cmd') {
         Copy-Item -LiteralPath (Join-Path $repo "src\installer\$file") -Destination (Join-Path $Destination 'installer') -Force
     }
@@ -346,6 +346,8 @@ function Copy-KrbWinPePayload {
     Copy-Item -Path (Join-Path $repo 'assets\fonts\*') -Destination (Join-Path $Destination 'assets\fonts') -Recurse -Force
     # The opening screen's font; kept apart from the fonts that are installed into Windows.
     Copy-Item -Path (Join-Path $repo 'assets\splash\*') -Destination (Join-Path $Destination 'assets\splash') -Force
+    # The installer's UI font (Nepali digits); kept apart from the fonts installed into Windows.
+    Copy-Item -Path (Join-Path $repo 'assets\installer-font\*') -Destination (Join-Path $Destination 'assets\installer-font') -Force
 }
 
 function Add-KrbWinPeFiles {
