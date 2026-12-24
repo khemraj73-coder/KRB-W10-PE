@@ -231,6 +231,7 @@ function Invoke-Rollback {
     Restore-DefaultProfile $catalog
     if (-not $Id) { Remove-KrbDefaultLayout }
     Write-KrbLog 'Sign out or restart to complete the rollback.'
+    if (-not $Id) { Write-KrbLog "Apps the build removed are not reinstalled: run 'krb apps list', then 'krb apps restore <name>' or 'krb apps restore all'." }
 }
 
 function Invoke-Effects {

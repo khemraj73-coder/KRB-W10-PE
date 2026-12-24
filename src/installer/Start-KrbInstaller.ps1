@@ -1147,8 +1147,13 @@ function Save-KrbSplashFrames {
 
 # ------------------------------------------------------------------------------------------- main
 
+# config/profile.json "installer": {"openingScreen": false} turns the animation off.
 $script:Splash = $null
-if (-not $RenderTo) { $script:Splash = Start-KrbSplash }
+$openingScreenOn = $true
+if ($profileConfig.PSObject.Properties['installer'] -and $profileConfig.installer.PSObject.Properties['openingScreen']) {
+    $openingScreenOn = [bool] $profileConfig.installer.openingScreen
+}
+if (-not $RenderTo -and $openingScreenOn) { $script:Splash = Start-KrbSplash }
 $script:Form = New-KrbWindow
 $script:ContentWidth = 600
 # Windows PE has no display scaling: start with larger text on tall screens ("Text size" changes it).

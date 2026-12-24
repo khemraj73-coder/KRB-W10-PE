@@ -1,5 +1,10 @@
 # Release notes
 
+## Unreleased
+
+- The opening screen can be turned off with `installer.openingScreen` in `config/profile.json`.
+- `krb rollback` now says which removed apps it does not reinstall, and how to restore them.
+
 ## 1.1.0
 
 - The installer opens with an animation: a light runs through the glass K above the name
