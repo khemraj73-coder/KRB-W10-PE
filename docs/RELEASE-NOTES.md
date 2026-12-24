@@ -1,5 +1,13 @@
 # Release notes
 
+## Unreleased
+
+- The installer's text uses Noto Sans Devanagari, so the Nepali digits show their own shapes.
+- The opening screen can be turned off with `installer.openingScreen` in `config/profile.json`.
+- `krb rollback` reinstalls the apps the build removed (with winget); the ones it cannot install are listed.
+- The Setup failure page shows the installer log path and what to try next.
+- `-UpdatesPath` also adds the updates to the Windows PE boot image.
+
 ## 1.1.0
 
 - The installer opens with an animation: a light runs through the glass K above the name

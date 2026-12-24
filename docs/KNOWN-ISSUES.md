@@ -21,7 +21,7 @@
   newer hardware) will refuse media signed with it. Microsoft's Make2023BootableMedia.ps1
   (KB5053484) can convert the finished ISO; this has not been tried with KRB media. Do not turn
   Secure Boot off to work around it.
-- `-UpdatesPath` adds update packages to Windows, not to the Windows PE boot image.
+- `-UpdatesPath` adds update packages to Windows and to the Windows PE boot image. Not yet tested in a VM; a package that Windows PE cannot take stops the build.
 - In the installer, Devanagari digits have Latin shapes, because the bundled Poppins font draws
   them that way.
 - Narrator in the KRB front end is untested. If you do not hear it, choose "Standard Windows
@@ -31,7 +31,7 @@
 
 - Effects and the lock screen apply at each account's first sign-in; some changes show after
   signing out.
-- `krb rollback` does not reinstall removed apps or delete C:\Program Files\KRB.
+- `krb rollback` reinstalls removed apps with winget when it can. Apps that winget cannot install are listed; use `krb apps restore` later. It does not delete C:\Program Files\KRB.
 - Skype, Mail and Calendar, OneNote for Windows 10 and Wallet are no longer offered in the Store.
 
 ## Language

@@ -72,5 +72,24 @@ function Remove-KrbDefaultLayout {
     }
 }
 
-Export-ModuleMember -Function Get-KrbInstallInfoPath, Get-KrbInstallInfo, New-KrbRestorePoint, Get-KrbRemovedApps, Restore-KrbApp,
+# Used by 'krb rollback': reinstalls every removed app that winget can get from the Store. Apps it cannot
+# install are listed, with the command to run later; no Store pages are opened automatically.
+function Restore-KrbRemovedApps {
+    param([Parameter(Mandatory)] [string] $ConfigDirectory)
+    $apps = @(Get-KrbRemovedApps -ConfigDirectory $ConfigDirectory)
+    if (-not $apps.Count) { return }
+    $winget = Get-Command winget.exe -ErrorAction SilentlyContinue
+    $failed = @()
+    foreach ($app in $apps) {
+        if (-not $winget -or -not (Get-KrbProp $app 'storeId')) { $failed += $app.title; continue }
+        Write-KrbLog "Reinstalling $($app.title) from the Microsoft Store."
+        & $winget.Source install --id $app.storeId --source msstore --accept-package-agreements --accept-source-agreements | Out-Host
+        if ($LASTEXITCODE -eq 0) { Write-KrbLog "$($app.title) reinstalled." 'OK' } else { $failed += $app.title }
+    }
+    if ($failed.Count) {
+        Write-KrbLog "Not reinstalled: $($failed -join ', '). Later, with winget and the internet, run 'krb apps restore <name|all>'." 'WARN'
+    }
+}
+
+Export-ModuleMember -Function Get-KrbInstallInfoPath, Get-KrbInstallInfo, New-KrbRestorePoint, Get-KrbRemovedApps, Restore-KrbApp, Restore-KrbRemovedApps,
     Get-KrbDefaultLayoutPath, Remove-KrbDefaultLayout
