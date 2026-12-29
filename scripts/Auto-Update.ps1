@@ -9,7 +9,7 @@ param(
 )
 
 $ErrorActionPreference = "Continue"
-$VersionFile = "$RepoPath/src/version.ps1"
+$VersionFile = "$RepoPath/config/build.json"
 
 function Write-Log {
     param([string]$Message)
@@ -24,9 +24,13 @@ function Write-Log {
 
 function Get-CurrentVersion {
     if (Test-Path $VersionFile) {
-        $content = Get-Content $VersionFile -Raw
-        if ($content -match "version\s*=\s*['\"]([^'\"]+)['\"]") {
-            return $matches[1]
+        try {
+            $config = Get-Content -Path $VersionFile -Raw | ConvertFrom-Json
+            if ($config.version) {
+                return [string]$config.version
+            }
+        } catch {
+            Write-Log "संस्करण पढ्न असफल: $($_.Exception.Message)"
         }
     }
     return "0.0.0"
@@ -34,9 +38,13 @@ function Get-CurrentVersion {
 
 function Set-CurrentVersion {
     param([string]$NewVersion)
-    $content = Get-Content $VersionFile -Raw
-    $newContent = $content -replace "version\s*=\s*['\"][^'\"]+['\"]", "version = '$NewVersion'"
-    Set-Content -Path $VersionFile -Value $newContent
+    if (-not (Test-Path $VersionFile)) {
+        Write-Log "संस्करण फाइल फेला परेन: $VersionFile"
+        return
+    }
+    $content = Get-Content -Path $VersionFile -Raw
+    $newContent = $content -replace '("version"\s*:\s*")[^"]+(")', "`${1}$NewVersion`${2}"
+    Set-Content -Path $VersionFile -Value $newContent -NoNewline
     Write-Log "संस्करण $NewVersion मा अपडेट गरियो"
 }
 
@@ -59,7 +67,7 @@ function Test-GitHubUpdate {
 function Apply-Update {
     Write-Log "अपडेट लागू भइरहेको छ..."
     Push-Location $RepoPath
-    git pull origin $Branch 2>&1 | Write-Log
+    git pull origin $Branch 2>&1 | ForEach-Object { Write-Log "$_" }
     Pop-Location
     Write-Log "अपडेट सफल भयो!"
 }

@@ -1,7 +1,7 @@
 // KRB-W10-PE Web/Cloud Component
 // सबै प्लेटफर्म (Windows, Mac, Linux, Web, Android, iOS) का लागि
 
-const KB_VERSION = "1.2.0";
+const KB_VERSION = "1.3.0";
 
 class NepaliTranslitEngine {
   constructor() {
