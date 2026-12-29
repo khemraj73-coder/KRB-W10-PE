@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "repo": "khemraj73-coder/KRB-W10-PE",
+  "channel": "stable",
+  "manifestUrl": "https://github.com/khemraj73-coder/KRB-W10-PE/releases/latest/download/update-manifest.json",
+  "releasesApiUrl": "https://api.github.com/repos/khemraj73-coder/KRB-W10-PE/releases/latest",
+  "releasesPageUrl": "https://github.com/khemraj73-coder/KRB-W10-PE/releases/latest",
+  "autoCheck": true
+}

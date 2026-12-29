@@ -1,0 +1,42 @@
+name: Publish auto-update manifest
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate and upload update-manifest.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TAG" ]; then
+            TAG=$(gh api "repos/$REPO/releases/latest" --jq '.tag_name')
+          fi
+          gh api "repos/$REPO/releases/tags/$TAG" | jq '{
+            schemaVersion: 1,
+            repo: env.REPO,
+            tag: .tag_name,
+            version: (.tag_name | ltrimstr("v")),
+            name: (.name // .tag_name),
+            publishedAt: .published_at,
+            releaseUrl: .html_url,
+            changelog: (.body // ""),
+            assets: [.assets[]? | select(.name != "update-manifest.json") | {
+              name: .name,
+              size: .size,
+              contentType: .content_type,
+              downloadUrl: .browser_download_url
+            }]
+          }' > update-manifest.json
+          cat update-manifest.json
+          gh release upload "$TAG" update-manifest.json --repo "$REPO" --clobber

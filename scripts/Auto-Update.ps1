@@ -50,16 +50,38 @@ function Set-CurrentVersion {
 
 function Test-GitHubUpdate {
     Write-Log "GitHub बाट नयाँ संस्करण जाँच भइरहेको छ..."
+    $manifestUrl = "https://github.com/khemraj73-coder/KRB-W10-PE/releases/latest/download/update-manifest.json"
+    $apiUrl = "https://api.github.com/repos/khemraj73-coder/KRB-W10-PE/releases/latest"
+    $currentVersion = Get-CurrentVersion
+    $remoteVersion = $null
+
     try {
-        $response = Invoke-RestMethod -Uri "https://api.github.com/repos/khemraj73-coder/KRB-W10-PE/releases/latest" -TimeoutSec 15
-        $remoteVersion = $response.tag_name.TrimStart("v")
-        $currentVersion = Get-CurrentVersion
-        Write-Log "हालको संस्करण: $currentVersion, रिमोट संस्करण: $remoteVersion"
+        $manifest = Invoke-RestMethod -Uri $manifestUrl -TimeoutSec 15
+        if ($manifest.version) {
+            $remoteVersion = ([string]$manifest.version).TrimStart("v")
+            Write-Log "अपडेट म्यानिफेस्ट प्राप्त भयो (v$remoteVersion)"
+        }
+    } catch {
+        Write-Log "म्यानिफेस्ट उपलब्ध छैन, GitHub API बाट जाँच गर्दै..."
+    }
+
+    if (-not $remoteVersion) {
+        try {
+            $response = Invoke-RestMethod -Uri $apiUrl -TimeoutSec 15
+            $remoteVersion = $response.tag_name.TrimStart("v")
+        } catch {
+            Write-Log "अपडेट जाँच गर्न असफल: $($_.Exception.Message)"
+            return $false
+        }
+    }
+
+    Write-Log "हालको संस्करण: $currentVersion, रिमोट संस्करण: $remoteVersion"
+    try {
         if ([version]$remoteVersion -gt [version]$currentVersion) {
             return $true
         }
     } catch {
-        Write-Log "अपडेट जाँच गर्न असफल: $($_.Exception.Message)"
+        Write-Log "संस्करण तुलना गर्न असफल: $($_.Exception.Message)"
     }
     return $false
 }
