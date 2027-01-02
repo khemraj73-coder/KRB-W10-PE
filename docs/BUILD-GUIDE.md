@@ -42,7 +42,7 @@ left mounted.
 | `-ExpectedSha256 <hash>` | Refuse an ISO file whose SHA-256 differs. |
 | `-TweakProfile lite` | Profile for the "Standard Windows Setup" route (the KRB installer asks). |
 | `-DriversPath <folder>` | Add drivers to Windows and Windows PE. |
-| `-UpdatesPath <folder>` | Add `.msu`/`.cab` updates to Windows (not to Windows PE). |
+| `-UpdatesPath <folder>` | Add `.msu`/`.cab` updates to Windows and to the Windows PE boot image. |
 | `-KeepApps` | Keep all preinstalled Store apps. |
 | `-SplitForFat32` | Split a large `install.wim` for FAT32 USB drives. |
 | `-OutputIso`, `-WorkDirectory`, `-AdkRoot` | Use other locations. |

@@ -94,11 +94,16 @@ if (-not (Test-Path -LiteralPath (Join-Path $env:SystemRoot 'Fonts\Poppins-Regul
         if ([Krb.InstallerNative]::AddFontResourceEx($font.FullName, 0, [System.IntPtr]::Zero)) { $script:LoadedFonts += $font.FullName }
     }
 }
+# Noto Sans Devanagari draws the Nepali digits; Poppins draws them with Latin shapes. It is loaded
+# only for the installer and never installed into Windows.
+foreach ($font in @(Get-ChildItem -Path (Join-Path $script:Root 'assets\installer-font') -Filter *.ttf -ErrorAction SilentlyContinue)) {
+    if ([Krb.InstallerNative]::AddFontResourceEx($font.FullName, 0, [System.IntPtr]::Zero)) { $script:LoadedFonts += $font.FullName }
+}
 function Remove-KrbInstallerFont {
     foreach ($path in $script:LoadedFonts) { [void][Krb.InstallerNative]::RemoveFontResourceEx($path, 0, [System.IntPtr]::Zero) }
 }
 $installed = @((New-Object System.Drawing.Text.InstalledFontCollection).Families | ForEach-Object Name)
-$script:FontName = @('Poppins', 'Segoe UI', 'Nirmala UI', 'Microsoft Sans Serif') | Where-Object { $installed -contains $_ } | Select-Object -First 1
+$script:FontName = @('Noto Sans Devanagari', 'Poppins', 'Segoe UI', 'Nirmala UI', 'Microsoft Sans Serif') | Where-Object { $installed -contains $_ } | Select-Object -First 1
 if (-not $script:FontName) { $script:FontName = [System.Drawing.SystemFonts]::DefaultFont.FontFamily.Name }
 Write-KrbLog "UI font: $($script:FontName)"
 
@@ -702,6 +707,7 @@ function Add-KrbFailPage {
     Add-KrbContent (New-KrbLabel (T 'failTitle') 22 -Bold -Role danger)
     Add-KrbContent (New-KrbLabel ((T 'failBody') -f (Format-KrbExitCode $script:State.ExitCode)) 12)
     if ($script:State.Mode -eq 'erase') { Add-KrbContent (New-KrbLabel (T 'failUnchanged') 10.5 -Role muted) }
+    Add-KrbContent (New-KrbLabel (T 'failNext') 10.5 -Role muted)
     if ($script:State.ErrorLines.Count) {
         $box = New-Object System.Windows.Forms.TextBox
         $box.Multiline = $true
@@ -1147,8 +1153,13 @@ function Save-KrbSplashFrames {
 
 # ------------------------------------------------------------------------------------------- main
 
+# config/profile.json "installer": {"openingScreen": false} turns the animation off.
 $script:Splash = $null
-if (-not $RenderTo) { $script:Splash = Start-KrbSplash }
+$openingScreenOn = $true
+if ($profileConfig.PSObject.Properties['installer'] -and $profileConfig.installer.PSObject.Properties['openingScreen']) {
+    $openingScreenOn = [bool] $profileConfig.installer.openingScreen
+}
+if (-not $RenderTo -and $openingScreenOn) { $script:Splash = Start-KrbSplash }
 $script:Form = New-KrbWindow
 $script:ContentWidth = 600
 # Windows PE has no display scaling: start with larger text on tall screens ("Text size" changes it).

@@ -35,3 +35,8 @@ Any key or a click skips it. If it cannot be shown,
 the installer logs the reason and continues without it. On a PC,
 `src\installer\Start-KrbInstaller.ps1 -Preview -PreviewSize 1920x1080` shows it (nothing is
 installed).
+
+## Turning the opening screen off
+
+Set `"installer": {"openingScreen": false}` in `config/profile.json` before building. The installer then
+goes straight to the welcome page. Default: `true`.

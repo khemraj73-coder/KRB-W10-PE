@@ -12,6 +12,13 @@ Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins
 Licensed under the SIL Open Font License, Version 1.1; the full text is in assets/fonts/OFL.txt,
 which is installed next to the fonts.
 
+## Noto Sans Devanagari font
+
+assets/installer-font/NotoSansDevanagari-Regular.ttf, the installer's UI font (it draws the Nepali digits).
+Copyright 2022 The Noto Project Authors (https://github.com/notofonts/devanagari).
+Licensed under the SIL Open Font License, Version 1.1; the full text is in assets/installer-font/OFL.txt.
+Taken from the @expo-google-fonts/noto-sans-devanagari npm package (0.4.2), unchanged.
+
 ## Montserrat font
 
 assets/splash/Montserrat-Regular.ttf, used only by the installer's opening screen.

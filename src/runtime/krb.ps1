@@ -210,6 +210,7 @@ function Invoke-Rollback {
         $results = @(Invoke-KrbRollback -Catalog $catalog -Id $Id -Scope User -Live -Policy $policy -JournalPath (Get-KrbJournalPath User))
         Show-Results $results
         if ($results.Count) { Send-KrbSettingChange }
+        if (-not $Id) { Restore-KrbRemovedApps -ConfigDirectory $catalog.ConfigDirectory }
         if (-not $admin) { $policyLater = Test-PolicyPending (Get-KrbJournalPath User) $Id }
     }
     $machineWork = $policyLater -or $UserSid -or (Test-JournalHas (Get-KrbJournalPath Machine) $Id) -or

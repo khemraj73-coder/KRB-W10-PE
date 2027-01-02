@@ -128,7 +128,7 @@ try {
     }
 
     Write-KrbLog 'Customising the Windows Setup boot image' 'STEP'
-    Update-KrbBootImage -BootImage (Join-Path $media 'sources\boot.wim') -MountDirectory (Join-Path $work 'mount-boot') -Config $config -Adk $adk -Workspace $work -DriversPath $DriversPath
+    Update-KrbBootImage -BootImage (Join-Path $media 'sources\boot.wim') -MountDirectory (Join-Path $work 'mount-boot') -Config $config -Adk $adk -Workspace $work -DriversPath $DriversPath -UpdatesPath $UpdatesPath
     Add-KrbMediaFiles -MediaDirectory $media -TweakProfile $TweakProfile -Workspace $work
 
     Write-KrbLog 'Writing the ISO (BIOS and UEFI)' 'STEP'
